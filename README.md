@@ -4,18 +4,50 @@ A decision-support tool for exploring a problem before choosing a path.
 
 It creates a hierarchical option map, expands options within options, and runs a challenge pass for overlooked paths, assumptions, conflicts, and missing information. It does **not** claim exhaustive coverage or make the decision for you.
 
-## Features
+## Supported inference providers
 
-- OpenRouter-compatible inference.
-- `openrouter/free` as the default model route, with support for a specific model ID.
-- Optional OpenRouter reasoning mode.
-- Preserves the provider's opaque `reasoning_details` field in memory when continuing the same model conversation.
-- Streaming text responses using Server-Sent Events (SSE).
-- Streaming is disabled when reasoning mode is enabled, so reasoning metadata can be passed back unmodified.
-- Controlled expansion depth and branch count.
-- Assumptions, dependencies, risks, consequences, and open questions.
-- SQLite history and JSON/Markdown export.
-- Retry handling for temporary provider failures.
+Choose a provider in the sidebar:
+
+- **OpenRouter** — default route is `openrouter/free`; supports model selection, optional reasoning mode, and streaming when reasoning is off.
+- **Google Gemini** — direct Gemini Developer API integration.
+- **Groq** — direct OpenAI-compatible chat-completions integration.
+- **Cerebras** — direct OpenAI-compatible chat-completions integration; enter a model ID enabled for your account.
+- **Cloudflare Workers AI** — direct account-scoped Workers AI REST integration.
+
+Each provider uses its own credentials and quota. The app does not silently switch providers or make paid requests. Free-tier availability, models, and quotas can change. Check each provider's current pricing and rate-limit documentation before use.
+
+## Configure credentials
+
+Copy `.env.example` to `.env` and fill only the credentials for providers you intend to use. Never commit `.env`.
+
+| Provider | Required credentials |
+|---|---|
+| OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_MODEL` |
+| Google Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
+| Groq | `GROQ_API_KEY`, optional `GROQ_MODEL` |
+| Cerebras | `CEREBRAS_API_KEY`, `CEREBRAS_MODEL` |
+| Cloudflare Workers AI | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, optional `CLOUDFLARE_MODEL` |
+
+For Streamlit Community Cloud, add the corresponding values to App settings → Secrets using TOML syntax. Example:
+
+```toml
+GEMINI_API_KEY = "..."
+GEMINI_MODEL = "gemini-2.5-flash"
+GROQ_API_KEY = "..."
+GROQ_MODEL = "openai/gpt-oss-120b"
+CEREBRAS_API_KEY = "..."
+CEREBRAS_MODEL = "your-enabled-model-id"
+CLOUDFLARE_API_TOKEN = "..."
+CLOUDFLARE_ACCOUNT_ID = "..."
+CLOUDFLARE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+```
+
+Create keys from the official consoles:
+- [OpenRouter](https://openrouter.ai/keys)
+- [Google AI Studio](https://aistudio.google.com/apikey)
+- [Groq](https://console.groq.com/keys)
+- [Cerebras](https://cloud.cerebras.ai/)
+- [Cloudflare dashboard](https://dash.cloudflare.com/)
 
 ## Run locally (Windows PowerShell)
 
@@ -27,43 +59,31 @@ Copy-Item .env.example .env
 streamlit run app.py
 ```
 
-Add your OpenRouter key to `.env`, or paste it into the sidebar for the current session. Never commit `.env`.
+## Exploration settings
 
-## Model settings
+- Expansion depth: 1–3.
+- Options per level: 2–6.
+- Each exploration makes two model calls: one to generate the option tree and one to challenge it.
+- Streamed text is available for OpenRouter, Groq, and Cerebras. Gemini and Cloudflare currently return complete responses.
+- OpenRouter reasoning mode disables streaming so provider reasoning metadata can be preserved for its follow-up call.
 
-- Default model: `openrouter/free`.
-- Specific model example: `prime-intellect/intellect-4:free` (availability may change).
-- Enable **Model reasoning** only for a model that supports reasoning.
-- Enable **Stream responses** to display generated text as it arrives.
-- When reasoning is enabled, streaming is automatically disabled. This avoids losing or reconstructing provider-specific reasoning metadata from partial stream chunks.
-
-The app does not display private reasoning traces. It requests concise outputs: options, assumptions, risks, consequences, uncertainties, and questions. The provider's `reasoning_details`, if returned, are kept only in the in-memory conversation for the follow-up call; they are not saved to SQLite or included in downloads.
-
-Each exploration uses two model calls. The second call continues the first conversation and passes the assistant message, including any `reasoning_details`, back to OpenRouter unchanged. This is a model continuation, not an independent review.
-
-Free model availability and quotas change. A run makes two model requests, so start with depth 1–2 and 3–4 branches.
-
-## Deploy on Streamlit Community Cloud
-
-1. Push this project to GitHub.
-2. Sign in at https://share.streamlit.io using GitHub.
-3. Create an app from this repository, branch `main`, entrypoint `app.py`.
-4. In app settings, add secrets:
-
-```toml
-OPENROUTER_API_KEY = "your-key"
-OPENROUTER_MODEL = "openrouter/free"
-```
-
-5. Deploy.
-
-Hosting and inference are separate services with separate limits. SQLite data on a hosted instance should be treated as temporary and may not survive restarts.
+The app does not display private reasoning traces. It asks for concise options, assumptions, risks, consequences, uncertainties, and questions.
 
 ## Tests
 
 ```powershell
 pytest -q
 ```
+
+## Deploy on Streamlit Community Cloud
+
+1. Push this project to GitHub.
+2. Sign in at https://share.streamlit.io using GitHub.
+3. Create an app from this repository, branch `main`, entrypoint `app.py`.
+4. Add only the provider secrets you intend to use.
+5. Deploy.
+
+Hosting and inference are separate services with separate limits. Hosted SQLite history is temporary and may not survive restarts.
 
 ## Project structure
 
@@ -84,8 +104,10 @@ possibility-explorer/
 ## Limitations
 
 - Model output can be incomplete, repetitive, or wrong.
-- The challenge pass continues the same configured model conversation; it is not an independent model or human review.
+- The challenge pass uses the same selected provider and conversation; it is not independent verification.
 - No web research or source verification is performed.
+- Provider quotas, model IDs, and free allocations can change.
+- No automatic paid-provider fallback is performed.
 - Hosted SQLite history may be lost when the instance restarts or is rebuilt.
 - There is no authentication layer. Do not enter confidential or sensitive information into a publicly shared instance.
 - The interface displays options and trade-offs; it does not calculate objective scores or recommend a winner.
