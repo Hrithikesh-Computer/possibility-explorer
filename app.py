@@ -142,7 +142,7 @@ with tab_explore:
         st.divider()
         st.subheader("Exploration map")
         st.caption(
-            f"Model: {settings.get('model', result.get('model', 'unknown'))} · "
+            f"Provider: {settings.get('provider', 'Unknown')} · Model: {settings.get('model', result.get('model', 'unknown'))} · "
             f"Reasoning: {'on' if settings.get('reasoning_enabled') else 'off'} · "
             f"Streaming: {'on' if settings.get('streaming_enabled') else 'off'}"
         )
