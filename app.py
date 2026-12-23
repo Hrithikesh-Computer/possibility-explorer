@@ -66,6 +66,7 @@ with st.sidebar:
         api_token = st.text_input("Cloudflare API token", value=secret_value("CLOUDFLARE_API_TOKEN", secret_value("CLOUDFLARE_AUTH_TOKEN", "")), type="password")
         account_id = st.text_input("Cloudflare account ID", value=secret_value("CLOUDFLARE_ACCOUNT_ID", ""))
         model = st.text_input("Workers AI model ID", value=secret_value("CLOUDFLARE_MODEL", "@cf/deepseek-ai/deepseek-v4.1-flash-1017"))
+        st.warning("DeepSeek V4.1 Flash requires Cloudflare Workers Paid or prepaid AI Gateway credits. It is not included in standard Workers Free billing.")
         if api_token.strip() and account_id.strip():
             provider = CloudflareWorkersAIProvider(api_token.strip(), account_id.strip(), model.strip())
     st.caption("Each provider has separate credentials, quotas, and model availability. No automatic paid-provider fallback is performed.")
