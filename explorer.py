@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from providers import ChatProvider, ProviderError
 
@@ -24,11 +24,14 @@ class PossibilityExplorer:
         self.provider = provider
         self.config = config or ExplorationConfig()
 
-    def run(self, problem: str, context: str = "") -> dict[str, Any]:
-        tree = self._generate_tree(problem, context)
-        challenge = self._challenge(problem, context, tree)
+    def run(
+        self, problem: str, context: str = "",
+        on_delta: Callable[[str], None] | None = None,
+    ) -> dict[str, Any]:
+        tree = self._generate_tree(problem, context, on_delta)
+        challenge = self._challenge(problem, context, tree, on_delta)
         return {
-            "schema_version": "1.0", "problem": problem, "context": context,
+            "schema_version": "1.1", "problem": problem, "context": context,
             "tree": tree, "challenge": challenge,
             "coverage_notes": [
                 "The tree is a useful sample of the possibility space, not an exhaustive search.",
@@ -38,10 +41,14 @@ class PossibilityExplorer:
             "model": self.provider.model_name,
         }
 
-    def _generate_tree(self, problem: str, context: str) -> list[dict[str, Any]]:
-        system = ("You are a careful possibility-mapping assistant. Explore broadly without choosing a winner. "
-                  "Do not claim completeness. Separate facts from assumptions. Avoid fabricated statistics, laws, "
-                  "organizations, or citations. Return valid JSON only.")
+    def _generate_tree(
+        self, problem: str, context: str, on_delta: Callable[[str], None] | None = None,
+    ) -> list[dict[str, Any]]:
+        system = (
+            "You are a careful possibility-mapping assistant. Explore broadly without choosing a winner. "
+            "Do not claim completeness. Separate facts from assumptions. Avoid fabricated statistics, laws, "
+            "organizations, or citations. Return valid JSON only."
+        )
         user = f"""
 Map a decision space for this problem.
 
@@ -76,7 +83,7 @@ Return this JSON shape:
   }}]
 }}
 """
-        raw = self.provider.complete(system, user, temperature=0.65, max_tokens=7000)
+        raw = self.provider.complete(system, user, temperature=0.65, max_tokens=7000, on_delta=on_delta)
         data = self._parse_json(raw)
         tree = data.get("tree") if isinstance(data, dict) else None
         if not isinstance(tree, list) or not tree:
@@ -107,9 +114,10 @@ Return this JSON shape:
             normalized.append(node)
         return normalized
 
-    def _challenge(self, problem: str, context: str, tree: list[dict[str, Any]]) -> dict[str, Any]:
-        system = ("You are a critical reviewer of a possibility map. Challenge gaps; do not endorse it. "
-                  "Return valid JSON only. Do not invent evidence or claim an option is impossible without support.")
+    def _challenge(
+        self, problem: str, context: str, tree: list[dict[str, Any]],
+        on_delta: Callable[[str], None] | None = None,
+    ) -> dict[str, Any]:
         user = f"""
 Review this option map for blind spots.
 
@@ -126,7 +134,17 @@ Return JSON:
  "missing_information": [], "questions": []
 }}
 """
-        raw = self.provider.complete(system, user, temperature=0.35, max_tokens=2500)
+        # For OpenRouter, continue the same conversation. This preserves the
+        # previous assistant message and any opaque reasoning_details field.
+        followup = getattr(self.provider, "complete_followup", None)
+        if callable(followup):
+            raw = followup(user, temperature=0.35, max_tokens=2500, on_delta=on_delta)
+        else:
+            system = (
+                "You are a critical reviewer of a possibility map. Challenge gaps; do not endorse it. "
+                "Return valid JSON only. Do not invent evidence or claim an option is impossible without support."
+            )
+            raw = self.provider.complete(system, user, temperature=0.35, max_tokens=2500, on_delta=on_delta)
         data = self._parse_json(raw)
         if not isinstance(data, dict):
             return {}
