@@ -12,7 +12,7 @@ Choose a provider in the sidebar:
 - **Google Gemini** — direct Gemini Developer API integration.
 - **Groq** — direct OpenAI-compatible chat-completions integration.
 - **Cerebras** — direct OpenAI-compatible chat-completions integration; enter a model ID enabled for your account.
-- **Cloudflare Workers AI** — direct account-scoped Workers AI REST integration.
+- **Cloudflare Workers AI** — direct account-scoped Workers AI REST integration. The configured DeepSeek V4.1 Flash model requires Workers Paid or prepaid AI Gateway credits; it is not available on standard Workers Free billing.
 
 Each provider uses its own credentials and quota. The app does not silently switch providers or make paid requests. Free-tier availability, models, and quotas can change. Check each provider's current pricing and rate-limit documentation before use.
 
