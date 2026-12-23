@@ -63,9 +63,9 @@ with st.sidebar:
         if api_key.strip() and model.strip():
             provider = CerebrasProvider(api_key.strip(), model.strip(), stream=effective_streaming)
     else:
-        api_token = st.text_input("Cloudflare API token", value=secret_value("CLOUDFLARE_API_TOKEN", ""), type="password")
+        api_token = st.text_input("Cloudflare API token", value=secret_value("CLOUDFLARE_API_TOKEN", secret_value("CLOUDFLARE_AUTH_TOKEN", "")), type="password")
         account_id = st.text_input("Cloudflare account ID", value=secret_value("CLOUDFLARE_ACCOUNT_ID", ""))
-        model = st.text_input("Workers AI model ID", value=secret_value("CLOUDFLARE_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
+        model = st.text_input("Workers AI model ID", value=secret_value("CLOUDFLARE_MODEL", "@cf/deepseek-ai/deepseek-v4.1-flash-1017"))
         if api_token.strip() and account_id.strip():
             provider = CloudflareWorkersAIProvider(api_token.strip(), account_id.strip(), model.strip())
     st.caption("Each provider has separate credentials, quotas, and model availability. No automatic paid-provider fallback is performed.")
