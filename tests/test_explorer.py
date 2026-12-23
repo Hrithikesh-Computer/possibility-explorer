@@ -8,8 +8,9 @@ class FakeProvider:
 
     def __init__(self):
         self.calls = 0
+        self.followups = 0
 
-    def complete(self, system, user, temperature=0.4, max_tokens=3000):
+    def complete(self, system, user, temperature=0.4, max_tokens=3000, on_delta=None):
         self.calls += 1
         if self.calls == 1:
             return json.dumps({"tree": [{
@@ -43,3 +44,24 @@ def test_depth_limit_removes_deeper_nodes():
     result = explorer.run("Test")
     assert result["tree"][0]["children"] == []
     assert result["tree"][0]["status"] == "depth_limit_reached"
+
+
+class FollowupFakeProvider(FakeProvider):
+    def complete(self, system, user, temperature=0.4, max_tokens=3000, on_delta=None):
+        self.calls += 1
+        return json.dumps({"tree": [{
+            "id": "A", "title": "Pilot", "description": "Small test",
+            "assumptions": [], "dependencies": [], "risks": [],
+            "consequences": [], "open_questions": [], "children": []
+        }]})
+
+    def complete_followup(self, user, temperature=0.4, max_tokens=3000, on_delta=None):
+        self.followups += 1
+        return json.dumps({"overlooked_options": ["Alternative route"]})
+
+
+def test_explorer_uses_provider_followup_when_available():
+    provider = FollowupFakeProvider()
+    result = PossibilityExplorer(provider).run("Test")
+    assert provider.followups == 1
+    assert result["challenge"]["overlooked_options"] == ["Alternative route"]
