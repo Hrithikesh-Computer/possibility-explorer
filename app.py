@@ -7,7 +7,10 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from explorer import ExplorationConfig, PossibilityExplorer
-from providers import (\n    OpenRouterProvider, GeminiProvider, GroqProvider, CerebrasProvider,\n    CloudflareWorkersAIProvider, ProviderError,\n)
+from providers import (
+    OpenRouterProvider, GeminiProvider, GroqProvider, CerebrasProvider,
+    CloudflareWorkersAIProvider, ProviderError,
+)
 from storage import HistoryStore
 
 load_dotenv()
@@ -29,46 +32,184 @@ st.title("🧭 Possibility Explorer")
 st.caption("Explore the space of options before narrowing down. You stay in control of the decision.")
 
 with st.sidebar:
-    st.header('Model provider')
-    provider_name = st.selectbox('Provider', ['OpenRouter', 'Google Gemini', 'Groq', 'Cerebras', 'Cloudflare Workers AI'])
+    st.header("Model provider")
+    provider_name = st.selectbox("Provider", ["OpenRouter", "Google Gemini", "Groq", "Cerebras", "Cloudflare Workers AI"])
     provider = None
     effective_streaming = False
     reasoning_enabled = False
-    if provider_name == 'OpenRouter':
-        api_key = st.text_input('OpenRouter API key', value=secret_value('OPENROUTER_API_KEY', ''), type='password')
-        model = st.text_input('Model ID', value=secret_value('OPENROUTER_MODEL', 'openrouter/free'))
-        reasoning_enabled = st.checkbox('Enable model reasoning', value=False)
-        streaming_enabled = st.checkbox('Stream responses', value=True)
+    if provider_name == "OpenRouter":
+        api_key = st.text_input("OpenRouter API key", value=secret_value("OPENROUTER_API_KEY", ""), type="password")
+        model = st.text_input("Model ID", value=secret_value("OPENROUTER_MODEL", "openrouter/free"))
+        reasoning_enabled = st.checkbox("Enable model reasoning", value=False)
+        streaming_enabled = st.checkbox("Stream responses", value=True)
         effective_streaming = streaming_enabled and not reasoning_enabled
         if api_key.strip():
-            provider = OpenRouterProvider(api_key.strip(), model.strip() or 'openrouter/free', reasoning_enabled=reasoning_enabled, stream=effective_streaming)
-    elif provider_name == 'Google Gemini':
-        api_key = st.text_input('Gemini API key', value=secret_value('GEMINI_API_KEY', ''), type='password')
-        model = st.text_input('Gemini model', value=secret_value('GEMINI_MODEL', 'gemini-2.5-flash'))
+            provider = OpenRouterProvider(api_key.strip(), model.strip() or "openrouter/free", reasoning_enabled=reasoning_enabled, stream=effective_streaming)
+    elif provider_name == "Google Gemini":
+        api_key = st.text_input("Gemini API key", value=secret_value("GEMINI_API_KEY", ""), type="password")
+        model = st.text_input("Gemini model ID", value=secret_value("GEMINI_MODEL", "gemini-2.5-flash"))
         if api_key.strip():
             provider = GeminiProvider(api_key.strip(), model.strip())
-    elif provider_name == 'Groq':
-        api_key = st.text_input('Groq API key', value=secret_value('GROQ_API_KEY', ''), type='password')
-        model = st.text_input('Groq model ID', value=secret_value('GROQ_MODEL', 'openai/gpt-oss-120b'))
-        effective_streaming = st.checkbox('Stream responses', value=True)
+    elif provider_name == "Groq":
+        api_key = st.text_input("Groq API key", value=secret_value("GROQ_API_KEY", ""), type="password")
+        model = st.text_input("Groq model ID", value=secret_value("GROQ_MODEL", "openai/gpt-oss-120b"))
+        effective_streaming = st.checkbox("Stream responses", value=True)
         if api_key.strip():
             provider = GroqProvider(api_key.strip(), model.strip(), stream=effective_streaming)
-    elif provider_name == 'Cerebras':
-        api_key = st.text_input('Cerebras API key', value=secret_value('CEREBRAS_API_KEY', ''), type='password')
-        model = st.text_input('Cerebras model ID', value=secret_value('CEREBRAS_MODEL', ''))
-        effective_streaming = st.checkbox('Stream responses', value=True)
+    elif provider_name == "Cerebras":
+        api_key = st.text_input("Cerebras API key", value=secret_value("CEREBRAS_API_KEY", ""), type="password")
+        model = st.text_input("Cerebras model ID", value=secret_value("CEREBRAS_MODEL", ""))
+        effective_streaming = st.checkbox("Stream responses", value=True)
         if api_key.strip() and model.strip():
             provider = CerebrasProvider(api_key.strip(), model.strip(), stream=effective_streaming)
     else:
-        api_token = st.text_input('Cloudflare API token', value=secret_value('CLOUDFLARE_API_TOKEN', ''), type='password')
-        account_id = st.text_input('Cloudflare account ID', value=secret_value('CLOUDFLARE_ACCOUNT_ID', ''))
-        model = st.text_input('Workers AI model ID', value=secret_value('CLOUDFLARE_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'))
+        api_token = st.text_input("Cloudflare API token", value=secret_value("CLOUDFLARE_API_TOKEN", ""), type="password")
+        account_id = st.text_input("Cloudflare account ID", value=secret_value("CLOUDFLARE_ACCOUNT_ID", ""))
+        model = st.text_input("Workers AI model ID", value=secret_value("CLOUDFLARE_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"))
         if api_token.strip() and account_id.strip():
             provider = CloudflareWorkersAIProvider(api_token.strip(), account_id.strip(), model.strip())
-    st.caption('Providers have separate credentials, quotas, and model availability. No automatic paid-provider fallback is performed.')
+    st.caption("Each provider has separate credentials, quotas, and model availability. No automatic paid-provider fallback is performed.")
     st.divider()
-    st.header('Exploration limits')
-    max_depth = st.slider('Expansion depth', 1, 3, 2)
-    branches = st.slider('Options per level', 2, 6, 4)
-    st.caption('Higher depth and branch counts use more model tokens.')
-    st.markdown('[OpenRouter](https://openrouter.ai/keys) · [Gemini](https://aistudio.google.com/apikey) · [Groq](https://console.groq.com/keys) · [Cerebras](https://cloud.cerebras.ai/) · [Cloudflare](https://dash.cloudflare.com/)')
+    st.header("Exploration limits")
+    max_depth = st.slider("Expansion depth", 1, 3, 2)
+    branches = st.slider("Options per level", 2, 6, 4)
+    st.caption("Higher depth and branch counts use more model tokens.")
+    st.markdown("[OpenRouter](https://openrouter.ai/keys) · [Gemini](https://aistudio.google.com/apikey) · [Groq](https://console.groq.com/keys) · [Cerebras](https://cloud.cerebras.ai/) · [Cloudflare](https://dash.cloudflare.com/)")
+
+store = HistoryStore()
+tab_explore, tab_history, tab_about = st.tabs(["Explore", "History", "About"])
+
+with tab_explore:
+    problem = st.text_area("What problem or decision are you exploring?", height=130,
+        placeholder="Example: How can a small neighbourhood food market improve visibility, parking, family comfort, and repeat visits?")
+    context = st.text_area("Context and constraints (optional)", height=90,
+        placeholder="What have you tried? What must remain true? Budget, time, people, location, rules...")
+    col1, col2 = st.columns([1, 4])
+    with col1:
+        run = st.button("Explore possibilities", type="primary", use_container_width=True)
+    with col2:
+        st.caption("Maps options, expands branches, challenges gaps, and records uncertainty.")
+
+    if run:
+        if not problem.strip():
+            st.warning("Enter a problem first.")
+        elif provider is None:
+            st.warning(f"Add valid credentials and a model for {provider_name} in the sidebar.")
+        else:
+            explorer = PossibilityExplorer(
+                provider,
+                ExplorationConfig(max_depth=max_depth, max_children=branches),
+            )
+            live_output = st.empty()
+            partial_text = [""]
+
+            def show_delta(delta: str) -> None:
+                partial_text[0] += delta
+                live_output.code(partial_text[0][-12000:], language="text")
+
+            with st.status("Exploring the possibility space…", expanded=True) as status:
+                try:
+                    result = explorer.run(
+                        problem.strip(),
+                        context.strip(),
+                        on_delta=show_delta if effective_streaming else None,
+                    )
+                    live_output.empty()
+                    status.update(label="Exploration complete", state="complete")
+                    record_id = store.save(
+                        problem.strip(), context.strip(), provider.model_name, result
+                    )
+                    st.session_state["latest_result"] = result
+                    st.session_state["latest_record_id"] = record_id
+                    st.session_state["latest_settings"] = {
+                        "model": provider.model_name,
+                        "provider": provider_name,
+                        "reasoning_enabled": reasoning_enabled,
+                        "streaming_enabled": effective_streaming,
+                    }
+                except ProviderError as exc:
+                    live_output.empty()
+                    status.update(label="The model request failed", state="error")
+                    st.error(str(exc))
+                except Exception as exc:
+                    live_output.empty()
+                    status.update(label="Exploration failed", state="error")
+                    st.exception(exc)
+
+    result = st.session_state.get("latest_result")
+    if result:
+        settings = st.session_state.get("latest_settings", {})
+        st.divider()
+        st.subheader("Exploration map")
+        st.caption(
+            f"Model: {settings.get('model', result.get('model', 'unknown'))} · "
+            f"Reasoning: {'on' if settings.get('reasoning_enabled') else 'off'} · "
+            f"Streaming: {'on' if settings.get('streaming_enabled') else 'off'}"
+        )
+        st.info("This is a structured exploration, not proof that every possible option has been found.")
+        st.markdown("### Starting question")
+        st.write(result.get("problem", ""))
+        st.markdown("### Main possibilities")
+        for node in result.get("tree", []):
+            with st.expander(f"{node.get('title', 'Untitled option')} · {node.get('status', 'explored')}", expanded=True):
+                st.write(node.get("description", ""))
+                for key, heading in [("assumptions", "Assumptions"), ("consequences", "Possible consequences"),
+                                     ("risks", "Risks and trade-offs"), ("dependencies", "Dependencies")]:
+                    if node.get(key):
+                        st.markdown(f"**{heading}**")
+                        for item in node[key]:
+                            st.write(f"- {item}")
+                children = node.get("children", [])
+                if children:
+                    st.markdown("**Options within this option**")
+                    for child in children:
+                        st.markdown(f"- **{child.get('title', 'Option')}** — {child.get('description', '')}")
+                        for grandchild in child.get("children", []):
+                            st.markdown(f"  - {grandchild.get('title', 'Sub-option')} — {grandchild.get('description', '')}")
+        st.markdown("### Challenge pass")
+        challenge = result.get("challenge", {})
+        for key, heading in [("overlooked_options", "Potentially overlooked options"),
+                              ("assumptions_to_test", "Assumptions to test"), ("conflicts", "Conflicts and tensions"),
+                              ("missing_information", "Missing information"), ("questions", "Questions worth asking")]:
+            if challenge.get(key):
+                st.markdown(f"**{heading}**")
+                for item in challenge[key]:
+                    st.write(f"- {item}")
+        st.markdown("### Coverage and limits")
+        for item in result.get("coverage_notes", []):
+            st.write(f"- {item}")
+        st.download_button("Download exploration JSON", json.dumps(result, ensure_ascii=False, indent=2),
+                           file_name="possibility-exploration.json", mime="application/json")
+        st.download_button("Download exploration Markdown", PossibilityExplorer.to_markdown(result),
+                           file_name="possibility-exploration.md", mime="text/markdown")
+
+with tab_history:
+    st.subheader("Saved explorations")
+    records = store.list_recent(limit=30)
+    if not records:
+        st.caption("No saved explorations yet.")
+    for record in records:
+        with st.expander(f"{record['created_at']} · {record['problem'][:90]}"):
+            st.caption(f"Model: {record['model']} · ID: {record['id']}")
+            if st.button("Load this exploration", key=f"load-{record['id']}"):
+                st.session_state["latest_result"] = record["result"]
+                st.session_state["latest_settings"] = {"model": record["model"]}
+                st.success("Loaded. Return to the Explore tab to view it.")
+
+with tab_about:
+    st.subheader("What this version does")
+    st.markdown("""
+    1. Generates distinct top-level paths.
+    2. Expands each path within a controlled depth and branch limit.
+    3. Adds assumptions, dependencies, risks, and possible consequences.
+    4. Uses a second challenge pass to look for omissions and conflicts.
+    5. Supports OpenRouter reasoning mode and preserves provider reasoning metadata
+       internally when the model returns it.
+    6. Supports streamed text responses when reasoning mode is off.
+    7. Saves results locally in SQLite and supports exports.
+
+    **It does not claim:** complete coverage, factual verification, or a correct final decision.
+    Model-generated ideas should be checked against real-world evidence. Private reasoning
+    metadata is not shown in the interface or included in exported results.
+    """)
+    st.caption("Hosted SQLite history is temporary and may not survive restarts.")
