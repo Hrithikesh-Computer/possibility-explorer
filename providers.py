@@ -417,13 +417,92 @@ class GeminiProvider:
             return response.text[:600]
 
 
-class CloudflareWorkersAIProvider(OpenAICompatibleProvider):
-    """Cloudflare Workers AI through its OpenAI-compatible chat-completions endpoint."""
+class CloudflareWorkersAIProvider:
+    """Cloudflare Workers AI native REST API adapter."""
+
+    BASE_URL = "https://api.cloudflare.com/client/v4/accounts"
 
     def __init__(self, api_token: str, account_id: str,
                  model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-                 timeout: int = 120, stream: bool = False):
-        if not account_id:
+                 timeout: int = 120):
+        self.api_token = api_token
+        self.account_id = account_id.strip()
+        self.model_name = model.strip()
+        self.provider_name = "Cloudflare Workers AI"
+        self.timeout = timeout
+        self._messages: list[dict] | None = None
+        if not api_token:
+            raise ProviderError("Cloudflare API token is missing.")
+        if not self.account_id:
             raise ProviderError("Cloudflare account ID is missing.")
-        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
-        super().__init__(api_token, base_url, model, "Cloudflare Workers AI", timeout, stream)
+        if not self.model_name.startswith("@cf/"):
+            raise ProviderError("Workers AI model IDs should use the @cf/ prefix.")
+
+    def complete(self, system: str, user: str, temperature: float = 0.4,
+                 max_tokens: int = 3000, on_delta: Callable[[str], None] | None = None) -> str:
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        text = self._request(messages, temperature, max_tokens)
+        self._messages = messages + [{"role": "assistant", "content": text}]
+        return text
+
+    def complete_followup(self, user: str, temperature: float = 0.4,
+                          max_tokens: int = 3000, on_delta: Callable[[str], None] | None = None) -> str:
+        if self._messages is None:
+            raise ProviderError("There is no previous Cloudflare response to continue.")
+        messages = self._messages + [{"role": "user", "content": user}]
+        text = self._request(messages, temperature, max_tokens)
+        self._messages = messages + [{"role": "assistant", "content": text}]
+        return text
+
+    def _request(self, messages: list[dict], temperature: float, max_tokens: int) -> str:
+        url = f"{self.BASE_URL}/{self.account_id}/ai/run/{self.model_name}"
+        headers = {"Authorization": f"Bearer {self.api_token}", "Content-Type": "application/json"}
+        payload = {"messages": messages, "temperature": temperature, "max_tokens": max_tokens}
+        last_error = "The request failed."
+        for attempt in range(3):
+            try:
+                response = requests.post(url, headers=headers, json=payload, timeout=self.timeout)
+                if response.status_code == 429 or response.status_code >= 500:
+                    last_error = f"Cloudflare Workers AI returned HTTP {response.status_code}: {self._error_detail(response)}"
+                    if attempt < 2:
+                        retry_after = response.headers.get("Retry-After")
+                        try:
+                            delay = min(max(float(retry_after), 1.0), 20.0) if retry_after else 2 ** (attempt + 1)
+                        except ValueError:
+                            delay = 2 ** (attempt + 1)
+                        time.sleep(delay)
+                        continue
+                    break
+                if not response.ok:
+                    raise ProviderError(
+                        f"Cloudflare Workers AI returned HTTP {response.status_code}: {self._error_detail(response)}"
+                    )
+                data = response.json()
+                result = data.get("result") or {}
+                text = result.get("response", "")
+                if not isinstance(text, str) or not text.strip():
+                    raise ProviderError("Cloudflare Workers AI returned an empty or unsupported response.")
+                return text
+            except requests.Timeout:
+                last_error = "Cloudflare Workers AI request timed out."
+                if attempt < 2:
+                    time.sleep(1.5 * (attempt + 1))
+            except requests.RequestException as exc:
+                last_error = f"Cloudflare Workers AI network error: {exc}"
+                if attempt < 2:
+                    time.sleep(1.5 * (attempt + 1))
+            except (ValueError, TypeError) as exc:
+                raise ProviderError("Cloudflare Workers AI returned an unreadable response.") from exc
+        if "HTTP 429" in last_error:
+            last_error += " Check your Workers AI usage limits and account allocation."
+        if "HTTP 404" in last_error:
+            last_error += " Verify the Cloudflare account ID, Workers AI availability on the account, and that the token has Workers AI Read/Edit permissions."
+        raise ProviderError(last_error)
+
+    @staticmethod
+    def _error_detail(response: requests.Response) -> str:
+        try:
+            body = response.json()
+            return str(body.get("errors", body))[:600]
+        except ValueError:
+            return response.text[:600]
