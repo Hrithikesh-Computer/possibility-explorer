@@ -2,19 +2,20 @@
 
 A decision-support tool for exploring a problem before choosing a path.
 
-It creates a hierarchical option map, expands options within options, and runs a second challenge pass for overlooked paths, assumptions, conflicts, and missing information. It does **not** claim exhaustive coverage or make the decision for you.
+It creates a hierarchical option map, expands options within options, and runs a challenge pass for overlooked paths, assumptions, conflicts, and missing information. It does **not** claim exhaustive coverage or make the decision for you.
 
 ## Features
 
-- OpenRouter-compatible cloud inference.
-- `openrouter/free` model routing by default.
-- Manual model ID selection.
+- OpenRouter-compatible inference.
+- `openrouter/free` as the default model route, with support for a specific model ID.
+- Optional OpenRouter reasoning mode.
+- Preserves the provider's opaque `reasoning_details` field in memory when continuing the same model conversation.
+- Streaming text responses using Server-Sent Events (SSE).
+- Streaming is disabled when reasoning mode is enabled, so reasoning metadata can be passed back unmodified.
 - Controlled expansion depth and branch count.
 - Assumptions, dependencies, risks, consequences, and open questions.
-- A second challenge pass.
 - SQLite history and JSON/Markdown export.
 - Retry handling for temporary provider failures.
-- Unit tests with a mocked model provider.
 
 ## Run locally (Windows PowerShell)
 
@@ -28,9 +29,19 @@ streamlit run app.py
 
 Add your OpenRouter key to `.env`, or paste it into the sidebar for the current session. Never commit `.env`.
 
-## Models and quotas
+## Model settings
 
-The default is `openrouter/free`, which routes to an eligible free model. You can instead enter a model ID from the OpenRouter catalogue. Free model availability and quotas change. A run makes two model requests, so start with depth 1–2 and 3–4 branches.
+- Default model: `openrouter/free`.
+- Specific model example: `prime-intellect/intellect-4:free` (availability may change).
+- Enable **Model reasoning** only for a model that supports reasoning.
+- Enable **Stream responses** to display generated text as it arrives.
+- When reasoning is enabled, streaming is automatically disabled. This avoids losing or reconstructing provider-specific reasoning metadata from partial stream chunks.
+
+The app does not display private reasoning traces. It requests concise outputs: options, assumptions, risks, consequences, uncertainties, and questions. The provider's `reasoning_details`, if returned, are kept only in the in-memory conversation for the follow-up call; they are not saved to SQLite or included in downloads.
+
+Each exploration uses two model calls. The second call continues the first conversation and passes the assistant message, including any `reasoning_details`, back to OpenRouter unchanged. This is a model continuation, not an independent review.
+
+Free model availability and quotas change. A run makes two model requests, so start with depth 1–2 and 3–4 branches.
 
 ## Deploy on Streamlit Community Cloud
 
@@ -73,7 +84,7 @@ possibility-explorer/
 ## Limitations
 
 - Model output can be incomplete, repetitive, or wrong.
-- The challenge pass is a second call to the configured model, not an independent model or human review.
+- The challenge pass continues the same configured model conversation; it is not an independent model or human review.
 - No web research or source verification is performed.
 - Hosted SQLite history may be lost when the instance restarts or is rebuilt.
 - There is no authentication layer. Do not enter confidential or sensitive information into a publicly shared instance.
