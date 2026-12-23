@@ -83,7 +83,10 @@ Return this JSON shape:
   }}]
 }}
 """
-        call_options = {"temperature": 0.65, "max_tokens": 7000}\n        if on_delta is not None:\n            call_options["on_delta"] = on_delta\n        raw = self.provider.complete(system, user, **call_options)
+        call_options = {"temperature": 0.65, "max_tokens": 7000}
+        if on_delta is not None:
+            call_options["on_delta"] = on_delta
+        raw = self.provider.complete(system, user, **call_options)
         data = self._parse_json(raw)
         tree = data.get("tree") if isinstance(data, dict) else None
         if not isinstance(tree, list) or not tree:
@@ -138,13 +141,19 @@ Return JSON:
         # previous assistant message and any opaque reasoning_details field.
         followup = getattr(self.provider, "complete_followup", None)
         if callable(followup):
-            call_options = {"temperature": 0.35, "max_tokens": 2500}\n            if on_delta is not None:\n                call_options["on_delta"] = on_delta\n            raw = followup(user, **call_options)
+            call_options = {"temperature": 0.35, "max_tokens": 2500}
+            if on_delta is not None:
+                call_options["on_delta"] = on_delta
+            raw = followup(user, **call_options)
         else:
             system = (
                 "You are a critical reviewer of a possibility map. Challenge gaps; do not endorse it. "
                 "Return valid JSON only. Do not invent evidence or claim an option is impossible without support."
             )
-            call_options = {"temperature": 0.35, "max_tokens": 2500}\n            if on_delta is not None:\n                call_options["on_delta"] = on_delta\n            raw = self.provider.complete(system, user, **call_options)
+            call_options = {"temperature": 0.35, "max_tokens": 2500}
+            if on_delta is not None:
+                call_options["on_delta"] = on_delta
+            raw = self.provider.complete(system, user, **call_options)
         data = self._parse_json(raw)
         if not isinstance(data, dict):
             return {}
