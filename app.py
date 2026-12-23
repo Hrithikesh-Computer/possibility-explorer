@@ -81,12 +81,11 @@ with tab_explore:
                 ExplorationConfig(max_depth=max_depth, max_children=branches),
             )
             live_output = st.empty()
-            partial_text = ""
+            partial_text = [""]
 
             def show_delta(delta: str) -> None:
-                nonlocal partial_text
-                partial_text += delta
-                live_output.code(partial_text[-12000:], language="text")
+                partial_text[0] += delta
+                live_output.code(partial_text[0][-12000:], language="text")
 
             with st.status("Exploring the possibility space…", expanded=True) as status:
                 try:
