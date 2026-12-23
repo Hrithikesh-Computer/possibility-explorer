@@ -101,9 +101,15 @@ class OpenRouterProvider:
                     timeout=self.timeout, stream=self.stream,
                 )
                 if response.status_code == 429 or response.status_code >= 500:
-                    last_error = f"OpenRouter returned HTTP {response.status_code}: {self._error_detail(response)}"
+                    detail = self._error_detail(response)
+                    last_error = f"OpenRouter returned HTTP {response.status_code}: {detail}"
                     if attempt < 2:
-                        time.sleep(1.5 * (attempt + 1))
+                        retry_after = response.headers.get("Retry-After")
+                        try:
+                            delay = min(max(float(retry_after), 1.0), 20.0) if retry_after else 2 ** (attempt + 1)
+                        except ValueError:
+                            delay = 2 ** (attempt + 1)
+                        time.sleep(delay)
                         continue
                     break
                 if not response.ok:
@@ -133,10 +139,18 @@ class OpenRouterProvider:
                     time.sleep(1.5 * (attempt + 1))
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 raise ProviderError("OpenRouter returned an unreadable response.") from exc
-        raise ProviderError(
-            (last_error or "The request failed.")
-            + " Check your API key, model ID, provider status, and free-tier quota."
-        )
+        message = last_error or "The request failed."
+        if "upstream_provider_shared_pool" in message or "temporarily rate-limited upstream" in message:
+            message += (
+                " This model's shared upstream provider pool is temporarily rate-limited; "
+                "your API key may be valid. Wait and retry, or choose another available model. "
+                "You can also connect your own provider key through OpenRouter BYOK."
+            )
+        elif "HTTP 429" in message:
+            message += " The request was rate-limited. Wait briefly, reduce request frequency, or choose another model."
+        else:
+            message += " Check your API key, model ID, provider status, and free-tier quota."
+        raise ProviderError(message)
 
     def _read_stream(
         self, response: requests.Response, on_delta: Callable[[str], None] | None
