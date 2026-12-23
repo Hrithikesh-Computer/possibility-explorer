@@ -1,0 +1,45 @@
+import json
+
+from explorer import ExplorationConfig, PossibilityExplorer
+
+
+class FakeProvider:
+    model_name = "fake/test"
+
+    def __init__(self):
+        self.calls = 0
+
+    def complete(self, system, user, temperature=0.4, max_tokens=3000):
+        self.calls += 1
+        if self.calls == 1:
+            return json.dumps({"tree": [{
+                "id": "A", "title": "Pilot", "description": "Run a small pilot",
+                "assumptions": ["People will participate"], "dependencies": [],
+                "risks": ["Low uptake"], "consequences": ["Learn quickly"],
+                "open_questions": ["Who will join?"], "children": [{
+                    "id": "A1", "title": "Weekend trial", "description": "Test on weekends",
+                    "assumptions": [], "dependencies": [], "risks": [],
+                    "consequences": [], "open_questions": [], "children": []
+                }]
+            }]})
+        return json.dumps({"overlooked_options": ["Partner with an existing group"],
+                           "assumptions_to_test": ["Test demand first"], "conflicts": [],
+                           "missing_information": ["Budget"], "questions": ["Who owns delivery?"]})
+
+
+def test_exploration_returns_tree_and_challenge():
+    provider = FakeProvider()
+    explorer = PossibilityExplorer(provider, ExplorationConfig(max_depth=2, max_children=4))
+    result = explorer.run("Improve local market visits")
+    assert result["tree"][0]["title"] == "Pilot"
+    assert result["tree"][0]["children"][0]["title"] == "Weekend trial"
+    assert "Partner with an existing group" in result["challenge"]["overlooked_options"]
+    assert provider.calls == 2
+
+
+def test_depth_limit_removes_deeper_nodes():
+    provider = FakeProvider()
+    explorer = PossibilityExplorer(provider, ExplorationConfig(max_depth=1, max_children=4))
+    result = explorer.run("Test")
+    assert result["tree"][0]["children"] == []
+    assert result["tree"][0]["status"] == "depth_limit_reached"
