@@ -126,13 +126,29 @@ with st.sidebar:
     st.caption("Higher depth and branch counts use more model tokens.")
     st.markdown("[OpenRouter](https://openrouter.ai/keys) · [Gemini](https://aistudio.google.com/apikey) · [Groq](https://console.groq.com/keys) · [Cerebras](https://cloud.cerebras.ai/) · [Cloudflare](https://dash.cloudflare.com/)")
 
-session_id = st.session_state.setdefault("session_id", uuid.uuid4().hex)
+storage_backend = secret_value("STORAGE_BACKEND", "sqlite").strip().lower()
+if secret_value("AUTH_MODE", "password").strip().lower() == "oidc" and storage_backend != "firestore":
+    st.error("OIDC mode requires STORAGE_BACKEND=firestore. Refusing to use local session storage for named-user accounts.")
+    st.stop()
+if storage_backend == "firestore":
+    from cloud_storage import FirestoreHistoryStore
+
+    try:
+        store = FirestoreHistoryStore()
+    except Exception:
+        st.error("Firestore storage could not be initialized. Check the project ID, service-account permissions, and server-side credentials.")
+        st.stop()
+elif storage_backend == "sqlite":
+    store = HistoryStore()
+else:
+    st.error("STORAGE_BACKEND must be either 'sqlite' or 'firestore'.")
+    st.stop()
+
 try:
     max_explorations_per_hour = int(secret_value("MAX_EXPLORATIONS_PER_HOUR", "5"))
 except ValueError:
     max_explorations_per_hour = 5
 max_explorations_per_hour = max(1, min(max_explorations_per_hour, 25))
-store = HistoryStore()
 tab_explore, tab_history, tab_about = st.tabs(["Explore", "History", "About"])
 
 with tab_explore:
@@ -155,7 +171,7 @@ with tab_explore:
             st.warning(f"Add valid credentials and a model for {provider_name} in the sidebar.")
         elif not store.consume_quota(owner_id, limit=max_explorations_per_hour):
             st.warning(
-                f"Session limit reached: {max_explorations_per_hour} explorations per hour. "
+                f"Usage limit reached: {max_explorations_per_hour} explorations per hour. "
                 "Wait for the rolling limit to reset."
             )
         else:
@@ -269,7 +285,7 @@ with tab_about:
     5. Supports OpenRouter reasoning mode and preserves provider reasoning metadata
        internally when the model returns it.
     6. Supports streamed text responses when reasoning mode is off.
-    7. Saves results locally in SQLite and supports exports.
+    7. Saves results to the selected SQLite or Firestore backend and supports exports.
 
     **It does not claim:** complete coverage, factual verification, or a correct final decision.
     Model-generated ideas should be checked against real-world evidence. Private reasoning
