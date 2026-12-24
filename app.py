@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hmac
 import json
 import os
+import uuid
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -27,7 +29,31 @@ def secret_value(name: str, default: str = "") -> str:
     return os.getenv(name, default)
 
 
+def require_access() -> None:
+    """Fail closed unless the owner configures a server-side shared access password."""
+    configured_password = secret_value("APP_ACCESS_PASSWORD")
+    if not configured_password:
+        st.error(
+            "This app is locked. Configure APP_ACCESS_PASSWORD in Streamlit secrets "
+            "or the server environment before using it."
+        )
+        st.stop()
+    if st.session_state.get("authenticated"):
+        return
+    st.title("Possibility Explorer — private access")
+    with st.form("access-gate"):
+        entered_password = st.text_input("Access password", type="password")
+        submitted = st.form_submit_button("Unlock")
+    if submitted:
+        if hmac.compare_digest(entered_password, configured_password):
+            st.session_state["authenticated"] = True
+            st.rerun()
+        st.error("Incorrect access password.")
+    st.stop()
+
+
 st.set_page_config(page_title="Possibility Explorer", page_icon="🧭", layout="wide")
+require_access()
 st.title("🧭 Possibility Explorer")
 st.caption("Explore the space of options before narrowing down. You stay in control of the decision.")
 
@@ -77,13 +103,19 @@ with st.sidebar:
     st.caption("Higher depth and branch counts use more model tokens.")
     st.markdown("[OpenRouter](https://openrouter.ai/keys) · [Gemini](https://aistudio.google.com/apikey) · [Groq](https://console.groq.com/keys) · [Cerebras](https://cloud.cerebras.ai/) · [Cloudflare](https://dash.cloudflare.com/)")
 
+session_id = st.session_state.setdefault("session_id", uuid.uuid4().hex)
+try:
+    max_explorations_per_hour = int(secret_value("MAX_EXPLORATIONS_PER_HOUR", "5"))
+except ValueError:
+    max_explorations_per_hour = 5
+max_explorations_per_hour = max(1, min(max_explorations_per_hour, 25))
 store = HistoryStore()
 tab_explore, tab_history, tab_about = st.tabs(["Explore", "History", "About"])
 
 with tab_explore:
-    problem = st.text_area("What problem or decision are you exploring?", height=130,
+    problem = st.text_area("What problem or decision are you exploring?", height=130, max_chars=4000,
         placeholder="Example: How can a small neighbourhood food market improve visibility, parking, family comfort, and repeat visits?")
-    context = st.text_area("Context and constraints (optional)", height=90,
+    context = st.text_area("Context and constraints (optional)", height=90, max_chars=6000,
         placeholder="What have you tried? What must remain true? Budget, time, people, location, rules...")
     col1, col2 = st.columns([1, 4])
     with col1:
@@ -94,8 +126,15 @@ with tab_explore:
     if run:
         if not problem.strip():
             st.warning("Enter a problem first.")
+        elif len(problem) > 4000 or len(context) > 6000:
+            st.warning("Keep the problem under 4,000 characters and context under 6,000 characters.")
         elif provider is None:
             st.warning(f"Add valid credentials and a model for {provider_name} in the sidebar.")
+        elif not store.consume_quota(session_id, limit=max_explorations_per_hour):
+            st.warning(
+                f"Session limit reached: {max_explorations_per_hour} explorations per hour. "
+                "Wait for the rolling limit to reset."
+            )
         else:
             explorer = PossibilityExplorer(
                 provider,
@@ -118,7 +157,7 @@ with tab_explore:
                     live_output.empty()
                     status.update(label="Exploration complete", state="complete")
                     record_id = store.save(
-                        problem.strip(), context.strip(), provider.model_name, result
+                        session_id, problem.strip(), context.strip(), provider.model_name, result
                     )
                     st.session_state["latest_result"] = result
                     st.session_state["latest_record_id"] = record_id
@@ -135,7 +174,7 @@ with tab_explore:
                 except Exception as exc:
                     live_output.empty()
                     status.update(label="Exploration failed", state="error")
-                    st.exception(exc)
+                    st.error("Unexpected application error. Check the server logs; sensitive details are hidden from this page.")
 
     result = st.session_state.get("latest_result")
     if result:
@@ -186,7 +225,7 @@ with tab_explore:
 
 with tab_history:
     st.subheader("Saved explorations")
-    records = store.list_recent(limit=30)
+    records = store.list_recent(session_id, limit=30)
     if not records:
         st.caption("No saved explorations yet.")
     for record in records:
@@ -213,4 +252,10 @@ with tab_about:
     Model-generated ideas should be checked against real-world evidence. Private reasoning
     metadata is not shown in the interface or included in exported results.
     """)
-    st.caption("Hosted SQLite history is temporary and may not survive restarts.")
+    st.caption(
+        "Access uses one shared password. History is isolated by browser session, not by named user account. "
+        "SQLite history is temporary on ephemeral hosting and may not survive restarts."
+    )
+    st.caption(
+        f"Request budget: at most {max_explorations_per_hour} explorations per browser session per rolling hour."
+    )
