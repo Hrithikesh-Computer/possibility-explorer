@@ -76,9 +76,9 @@ st.title("🧭 Possibility Explorer")
 st.caption("Turn an open-ended decision into a structured map of options, trade-offs, and questions worth validating.")
 
 intro = st.columns(3)
-intro[0].markdown("**1 · Frame the decision**\\n\\nDescribe the outcome you need and the constraints that matter.")
-intro[1].markdown("**2 · Explore different paths**\\n\\nCompare practical, incremental, collaborative, and longer-term options.")
-intro[2].markdown("**3 · Challenge the map**\\n\\nSurface assumptions, risks, missing information, and next questions.")
+intro[0].markdown("**1 · Frame the decision** — Describe the outcome you need and the constraints that matter.")
+intro[1].markdown("**2 · Explore different paths** — Compare practical, incremental, collaborative, and longer-term options.")
+intro[2].markdown("**3 · Challenge the map** — Surface assumptions, risks, missing information, and next questions.")
 st.info("Use this workspace to widen your thinking—not to delegate the final decision. Model-generated options are starting points and need real-world verification.")
 
 with st.sidebar:
