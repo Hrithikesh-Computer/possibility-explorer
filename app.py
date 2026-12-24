@@ -87,7 +87,12 @@ with st.sidebar:
     effective_streaming = False
     reasoning_enabled = False
     if provider_name == "OpenRouter":
-        api_key = st.text_input("OpenRouter API key", value=secret_value("OPENROUTER_API_KEY", ""), type="password")
+        api_key_input = st.text_input(
+            "OpenRouter API key",
+            type="password",
+            placeholder="Use the configured server key or enter a temporary key",
+        )
+        api_key = api_key_input.strip() or secret_value("OPENROUTER_API_KEY")
         model = st.text_input("Model ID", value=secret_value("OPENROUTER_MODEL", "openrouter/free"))
         reasoning_enabled = st.checkbox("Enable model reasoning", value=False)
         streaming_enabled = st.checkbox("Stream responses", value=True)
@@ -95,7 +100,12 @@ with st.sidebar:
         if api_key.strip():
             provider = OpenRouterProvider(api_key.strip(), model.strip() or "openrouter/free", reasoning_enabled=reasoning_enabled, stream=effective_streaming)
     elif provider_name == "Google Gemini":
-        api_key = st.text_input("Gemini API key", value=secret_value("GEMINI_API_KEY", ""), type="password")
+        api_key_input = st.text_input(
+            "Gemini API key",
+            type="password",
+            placeholder="Use the configured server key or enter a temporary key",
+        )
+        api_key = api_key_input.strip() or secret_value("GEMINI_API_KEY")
         model = st.text_input("Gemini model ID", value=secret_value("GEMINI_MODEL", "gemini-2.5-flash"))
         if api_key.strip():
             provider = GeminiProvider(api_key.strip(), model.strip())
@@ -111,13 +121,25 @@ with st.sidebar:
         else:
             st.warning("Groq API key is not configured. Add GROQ_API_KEY in Streamlit Cloud → App settings → Secrets.")
     elif provider_name == "Cerebras":
-        api_key = st.text_input("Cerebras API key", value=secret_value("CEREBRAS_API_KEY", ""), type="password")
+        api_key_input = st.text_input(
+            "Cerebras API key",
+            type="password",
+            placeholder="Use the configured server key or enter a temporary key",
+        )
+        api_key = api_key_input.strip() or secret_value("CEREBRAS_API_KEY")
         model = st.text_input("Cerebras model ID", value=secret_value("CEREBRAS_MODEL", ""))
         effective_streaming = st.checkbox("Stream responses", value=True)
         if api_key.strip() and model.strip():
             provider = CerebrasProvider(api_key.strip(), model.strip(), stream=effective_streaming)
     else:
-        api_token = st.text_input("Cloudflare API token", value=secret_value("CLOUDFLARE_API_TOKEN", secret_value("CLOUDFLARE_AUTH_TOKEN", "")), type="password")
+        api_token_input = st.text_input(
+            "Cloudflare API token",
+            type="password",
+            placeholder="Use the configured server token or enter a temporary token",
+        )
+        api_token = api_token_input.strip() or secret_value(
+            "CLOUDFLARE_API_TOKEN", secret_value("CLOUDFLARE_AUTH_TOKEN", "")
+        )
         account_id = st.text_input("Cloudflare account ID", value=secret_value("CLOUDFLARE_ACCOUNT_ID", ""))
         model = st.text_input("Workers AI model ID", value=secret_value("CLOUDFLARE_MODEL", "@cf/deepseek-ai/deepseek-v4.1-flash-1017"))
         st.warning("DeepSeek V4.1 Flash requires Cloudflare Workers Paid or prepaid AI Gateway credits. It is not included in standard Workers Free billing.")
