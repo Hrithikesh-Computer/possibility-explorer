@@ -16,13 +16,39 @@ Choose a provider in the sidebar:
 
 Each provider uses its own credentials and quota. The app does not silently switch providers or make paid requests. Free-tier availability, models, and quotas can change. Check each provider's current pricing and rate-limit documentation before use.
 
+## Authentication and durable storage
+
+The default remains the legacy shared-password + local SQLite mode. For named-user access, this project now supports Streamlit's native OpenID Connect login and a Firestore history backend.
+
+**Enable OIDC + Firestore only after completing all account-side setup:**
+
+1. Create or select a dedicated Google Cloud project for this app. Do not reuse the portfolio Firebase project by default.
+2. Enable the Firestore API and create a Firestore database. Review Google Cloud pricing, quotas, retention, and region before enabling billing.
+3. Create a least-privilege service account with access limited to the app's Firestore database. Prefer Application Default Credentials on managed hosting; otherwise place the service-account JSON in Streamlit secrets as `FIRESTORE_SERVICE_ACCOUNT_JSON`. Never commit credentials.
+4. Register an OIDC client with your chosen identity provider. Configure its redirect URI to the deployed Streamlit app's `/oauth2callback` endpoint.
+5. Add the provider configuration to Streamlit secrets:
+   ```toml
+   [auth]
+   redirect_uri = "https://YOUR-APP.streamlit.app/oauth2callback"
+   cookie_secret = "REPLACE_WITH_A_LONG_RANDOM_SECRET"
+   client_id = "YOUR_OIDC_CLIENT_ID"
+   client_secret = "YOUR_OIDC_CLIENT_SECRET"
+   server_metadata_url = "https://YOUR_IDP/.well-known/openid-configuration"
+   ```
+6. Add `AUTH_MODE = "oidc"`, `STORAGE_BACKEND = "firestore"`, and `FIRESTORE_PROJECT_ID = "YOUR_DEDICATED_PROJECT_ID"` to Streamlit secrets. Add service-account JSON only if Application Default Credentials are unavailable.
+7. Deploy first to a private test app. Verify login, logout, per-user history isolation, quota enforcement, and Firestore access before switching production traffic.
+
+The app hashes the OIDC subject before using it as a Firestore document key. It does not store the raw subject, email, or provider token. History is stored under per-user subcollections. Quota reservation uses a Firestore transaction. The old SQLite/password mode remains available for local development and backward compatibility.
+
+**Important:** This code change does not create a cloud project, database, identity-provider client, service account, billing account, or deployed app. It does not migrate existing SQLite history. Configure and test those separately before enabling OIDC in a live deployment.
+
 ## Configure credentials
 
 Copy `.env.example` to `.env` and fill only the credentials for providers you intend to use. Never commit `.env`.
 
 | Setting | Required value |
 |---|---|
-| App access | `APP_ACCESS_PASSWORD` — required shared access password |
+| App access | `APP_ACCESS_PASSWORD` — required in password mode |\n| Authentication mode | `AUTH_MODE` — `password` (default) or `oidc` |\n| Storage backend | `STORAGE_BACKEND` — `sqlite` (default) or `firestore` |\n| Firestore | `FIRESTORE_PROJECT_ID`; optional `FIRESTORE_SERVICE_ACCOUNT_JSON` Streamlit secret |
 | Usage budget | `MAX_EXPLORATIONS_PER_HOUR` — optional per-browser-session limit (default `5`) |
 | OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_MODEL` |
 | Google Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
