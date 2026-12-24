@@ -291,10 +291,13 @@ with tab_about:
     Model-generated ideas should be checked against real-world evidence. Private reasoning
     metadata is not shown in the interface or included in exported results.
     """)
-    st.caption(
-        "Access uses one shared password. History is isolated by browser session, not by named user account. "
-        "SQLite history is temporary on ephemeral hosting and may not survive restarts."
-    )
+    if storage_backend == "sqlite":
+        st.caption(
+            "Access uses one shared password. History is isolated by browser session, not by named user account. "
+            "SQLite history is temporary on ephemeral hosting and may not survive restarts."
+        )
+    else:
+        st.caption("Access uses named OIDC accounts. History and usage limits are stored per user in Firestore.")
     st.caption(
         f"Request budget: at most {max_explorations_per_hour} explorations per browser session per rolling hour."
     )
