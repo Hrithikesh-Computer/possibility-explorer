@@ -71,6 +71,89 @@ def require_access() -> str:
 
 
 st.set_page_config(page_title="Possibility Explorer", page_icon="🧭", layout="wide")
+
+st.markdown(
+    """<style>
+:root { color-scheme: light; }
+[data-testid="stAppViewContainer"] {
+  background: linear-gradient(180deg, #f7f9fc 0%, #f1f4fa 100%);
+  color: #172033;
+}
+[data-testid="stHeader"] { background: rgba(255,255,255,.88); }
+.block-container { max-width: 1280px; padding-top: 2.1rem; padding-bottom: 4rem; }
+h1, h2, h3 { color: #14223a; letter-spacing: -.035em; }
+h1 { font-weight: 800; }
+h2, h3 { font-weight: 750; }
+p, li { line-height: 1.65; }
+[data-testid="stSidebar"] {
+  background: #13233b;
+  border-right: 1px solid #233a5c;
+}
+[data-testid="stSidebar"] * { color: #e8eef8; }
+[data-testid="stSidebar"] input,
+[data-testid="stSidebar"] textarea,
+[data-testid="stSidebar"] [data-baseweb="select"] * {
+  color: #172033;
+}
+[data-testid="stMetric"] {
+  padding: 1rem 1.1rem;
+  background: #fff;
+  border: 1px solid #e3e9f2;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(19,35,59,.045);
+}
+[data-testid="stMetricLabel"] { color: #66758b; font-weight: 650; }
+[data-testid="stMetricValue"] { color: #18345b; font-weight: 800; }
+[data-testid="stTabs"] [role="tablist"] {
+  gap: .4rem;
+  border-bottom: 1px solid #dde5f0;
+}
+[data-testid="stTabs"] [role="tab"] {
+  border-radius: 10px 10px 0 0;
+  font-weight: 700;
+}
+[data-testid="stTabs"] [aria-selected="true"] {
+  color: #2458c5;
+  border-bottom-color: #2458c5;
+}
+[data-testid="stExpander"] {
+  border: 1px solid #e0e7f1;
+  border-radius: 14px;
+  background: rgba(255,255,255,.8);
+  overflow: hidden;
+}
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+  border: 1px solid #e0e7f1;
+  border-radius: 12px;
+  overflow: hidden;
+}
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] input,
+[data-testid="stSelectbox"] [data-baseweb="select"],
+[data-testid="stMultiSelect"] [data-baseweb="select"] {
+  border-radius: 10px;
+}
+.stButton button, [data-testid="stFormSubmitButton"] button {
+  min-height: 2.65rem;
+  border-radius: 999px;
+  font-weight: 750;
+  padding-inline: 1.2rem;
+}
+.stButton button[kind="primary"], [data-testid="stFormSubmitButton"] button[kind="primary"] {
+  background: #2458c5;
+  border-color: #2458c5;
+}
+[data-testid="stAlert"] { border-radius: 13px; }
+@media (max-width: 700px) {
+  .block-container { padding: 1.3rem 1rem 3rem; }
+  h1 { font-size: 1.9rem; }
+  [data-testid="stMetric"] { padding: .8rem; }
+}
+</style>""",
+    unsafe_allow_html=True,
+)
+
 owner_id = require_access()
 st.title("🧭 Possibility Explorer")
 st.caption("Turn an open-ended decision into a structured map of options, trade-offs, and questions worth validating.")
