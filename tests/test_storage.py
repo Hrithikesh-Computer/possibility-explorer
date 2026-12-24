@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -63,3 +65,48 @@ def test_history_requires_a_session_owner(tmp_path):
     store = HistoryStore(str(tmp_path / "history.db"))
     with pytest.raises(ValueError):
         store.list_recent("")
+
+
+def test_quota_prunes_events_older_than_maximum_supported_window(tmp_path):
+    db_path = tmp_path / "history.db"
+    store = HistoryStore(str(db_path))
+    now = datetime.now(timezone.utc)
+    old = (now - timedelta(days=2)).isoformat(timespec="seconds")
+    recent = (now - timedelta(minutes=30)).isoformat(timespec="seconds")
+
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "INSERT INTO usage_events (owner_id, created_at) VALUES (?, ?)",
+            ("session-a", old),
+        )
+        connection.execute(
+            "INSERT INTO usage_events (owner_id, created_at) VALUES (?, ?)",
+            ("session-a", recent),
+        )
+
+    assert store.consume_quota("session-a", limit=3)
+
+    with sqlite3.connect(db_path) as connection:
+        timestamps = [
+            row[0]
+            for row in connection.execute(
+                "SELECT created_at FROM usage_events WHERE owner_id = ? ORDER BY created_at",
+                ("session-a",),
+            )
+        ]
+
+    assert old not in timestamps
+    assert recent in timestamps
+    assert len(timestamps) == 2
+
+
+def test_concurrent_quota_reservations_never_exceed_limit(tmp_path):
+    store = HistoryStore(str(tmp_path / "history.db"))
+
+    def reserve() -> bool:
+        return store.consume_quota("shared-session", limit=3)
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        outcomes = list(executor.map(lambda _: reserve(), range(8)))
+
+    assert sum(outcomes) == 3
