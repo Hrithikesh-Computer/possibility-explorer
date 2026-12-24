@@ -65,7 +65,7 @@ jobs:
               and item.get("package", {}).get("name", "").lower() == "pillow"
           ]
           patched = [
-              item.get("first_patched_version", {}).get("identifier")
+              (item.get("first_patched_version") or {}).get("identifier")
               for item in pillow
               if item.get("first_patched_version", {}).get("identifier")
           ]
