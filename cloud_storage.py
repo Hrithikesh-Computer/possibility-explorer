@@ -16,6 +16,10 @@ def stable_owner_id(subject: str) -> str:
     return hashlib.sha256(subject.encode("utf-8")).hexdigest()
 
 
+class FirestoreConfigurationError(RuntimeError):
+    """Safe, user-facing Firestore configuration diagnostic."""
+
+
 class FirestoreHistoryStore:
     """Per-user history and atomic rolling quotas backed by Google Cloud Firestore.
 
@@ -25,21 +29,76 @@ class FirestoreHistoryStore:
 
     def __init__(self, client: Any | None = None):
         if client is None:
-            from google.cloud import firestore
-
-            credentials_info = self._secret("FIRESTORE_SERVICE_ACCOUNT_JSON")
-            project_id = self._secret("FIRESTORE_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
-            if credentials_info:
+            try:
+                from google.cloud import firestore
                 from google.oauth2 import service_account
 
-                if isinstance(credentials_info, str):
-                    credentials_info = json.loads(credentials_info)
-                credentials = service_account.Credentials.from_service_account_info(
-                    dict(credentials_info)
+                credentials_info = self._secret("FIRESTORE_SERVICE_ACCOUNT_JSON")
+                project_id = (
+                    self._secret("FIRESTORE_PROJECT_ID")
+                    or os.getenv("GOOGLE_CLOUD_PROJECT")
                 )
+
+                if not project_id:
+                    raise FirestoreConfigurationError(
+                        "FIRESTORE_PROJECT_ID is missing. Set it to the Google Cloud project ID."
+                    )
+                if not credentials_info:
+                    raise FirestoreConfigurationError(
+                        "FIRESTORE_SERVICE_ACCOUNT_JSON is missing or empty. "
+                        "Set the complete service-account JSON as a top-level Streamlit secret."
+                    )
+
+                if isinstance(credentials_info, str):
+                    try:
+                        credentials_info = json.loads(credentials_info)
+                    except json.JSONDecodeError:
+                        raise FirestoreConfigurationError(
+                            "FIRESTORE_SERVICE_ACCOUNT_JSON is not valid JSON."
+                        ) from None
+                if not isinstance(credentials_info, dict):
+                    raise FirestoreConfigurationError(
+                        "FIRESTORE_SERVICE_ACCOUNT_JSON must contain a JSON object."
+                    )
+
+                required_fields = ("type", "project_id", "client_email", "private_key")
+                missing_fields = [
+                    field for field in required_fields if not credentials_info.get(field)
+                ]
+                if missing_fields:
+                    raise FirestoreConfigurationError(
+                        "The service-account JSON is incomplete. Missing required fields: "
+                        + ", ".join(missing_fields)
+                        + "."
+                    )
+                if credentials_info.get("type") != "service_account":
+                    raise FirestoreConfigurationError(
+                        "The supplied JSON is not a Google service-account key."
+                    )
+                if str(credentials_info["project_id"]).strip() != str(project_id).strip():
+                    raise FirestoreConfigurationError(
+                        "FIRESTORE_PROJECT_ID does not match the project_id inside the service-account JSON."
+                    )
+
+                try:
+                    credentials = service_account.Credentials.from_service_account_info(
+                        credentials_info
+                    )
+                except (TypeError, ValueError):
+                    raise FirestoreConfigurationError(
+                        "Google rejected the service-account key format. Check that the complete, current JSON key was copied."
+                    ) from None
+
                 client = firestore.Client(project=project_id, credentials=credentials)
-            else:
-                client = firestore.Client(project=project_id)
+            except FirestoreConfigurationError:
+                raise
+            except Exception as exc:
+                # Report only the exception class. Provider errors can contain
+                # request metadata, so never expose raw exception text or secrets.
+                raise FirestoreConfigurationError(
+                    f"Firestore client creation failed ({type(exc).__name__}). "
+                    "Check the installed Firestore dependency and server credentials."
+                ) from None
         self.client = client
 
     @staticmethod

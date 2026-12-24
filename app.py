@@ -135,8 +135,12 @@ if storage_backend == "firestore":
 
     try:
         store = FirestoreHistoryStore()
-    except Exception:
-        st.error("Firestore storage could not be initialized. Check the project ID, service-account permissions, and server-side credentials.")
+    except Exception as exc:
+        st.error(f"Firestore initialization failed: {exc}")
+        st.caption(
+            "Diagnostic details are deliberately limited to configuration checks and "
+            "exception type. Secret values and private keys are never displayed."
+        )
         st.stop()
 elif storage_backend == "sqlite":
     store = HistoryStore()
