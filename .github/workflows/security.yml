@@ -1,0 +1,105 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "21 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit
+        run: python -m pip install --disable-pip-version-check --upgrade pip-audit
+      - name: Reject stale Pillow advisory exception
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          url = "https://api.github.com/advisories/GHSA-rr9w-vmjp-9cg9"
+          request = urllib.request.Request(
+              url,
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              },
+          )
+          with urllib.request.urlopen(request, timeout=20) as response:
+              advisory = json.load(response)
+
+          if advisory.get("withdrawn_at"):
+              raise SystemExit(
+                  "Pillow advisory was withdrawn; remove the temporary pip-audit ignore."
+              )
+
+          pillow = [
+              item for item in advisory.get("vulnerabilities", [])
+              if item.get("package", {}).get("ecosystem") == "pip"
+              and item.get("package", {}).get("name", "").lower() == "pillow"
+          ]
+          patched = [
+              (item.get("first_patched_version") or {}).get("identifier")
+              for item in pillow
+              if (item.get("first_patched_version") or {}).get("identifier")
+          ]
+          if patched:
+              raise SystemExit(
+                  "A Pillow fix is now published ("
+                  + ", ".join(patched)
+                  + "). Upgrade Pillow and remove the temporary audit ignore."
+              )
+          print("No patched Pillow release is listed yet; keeping the narrowly scoped temporary exception.")
+          PY
+      - name: Audit declared dependencies
+        run: pip-audit --ignore-vuln CVE-2026-137940 --requirement requirements.txt
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: python
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom.spdx.json
+          artifact-name: possibility-explorer-sbom
+          upload-artifact: true

@@ -20,17 +20,21 @@ Each provider uses its own credentials and quota. The app does not silently swit
 
 Copy `.env.example` to `.env` and fill only the credentials for providers you intend to use. Never commit `.env`.
 
-| Provider | Required credentials |
+| Setting | Required value |
 |---|---|
+| App access | `APP_ACCESS_PASSWORD` — required shared access password |
+| Usage budget | `MAX_EXPLORATIONS_PER_HOUR` — optional per-browser-session limit (default `5`) |
 | OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_MODEL` |
 | Google Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
 | Groq | `GROQ_API_KEY`, optional `GROQ_MODEL` |
 | Cerebras | `CEREBRAS_API_KEY`, `CEREBRAS_MODEL` |
 | Cloudflare Workers AI | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, optional `CLOUDFLARE_MODEL` |
 
-For Streamlit Community Cloud, add the corresponding values to App settings → Secrets using TOML syntax. Example:
+For Streamlit Community Cloud, add the app access password and only the provider credentials you intend to use to App settings → Secrets using TOML syntax. The app fails closed when `APP_ACCESS_PASSWORD` is missing. Example:
 
 ```toml
+APP_ACCESS_PASSWORD = "use-a-long-random-secret"
+MAX_EXPLORATIONS_PER_HOUR = 5
 GEMINI_API_KEY = "..."
 GEMINI_MODEL = "gemini-2.5-flash"
 GROQ_API_KEY = "..."
@@ -56,6 +60,8 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
+# Edit .env and replace APP_ACCESS_PASSWORD with a long random secret.
+python -c "import secrets; print(secrets.token_urlsafe(32))"
 streamlit run app.py
 ```
 
@@ -80,7 +86,7 @@ pytest -q
 1. Push this project to GitHub.
 2. Sign in at https://share.streamlit.io using GitHub.
 3. Create an app from this repository, branch `main`, entrypoint `app.py`.
-4. Add only the provider secrets you intend to use.
+4. Add `APP_ACCESS_PASSWORD` and only the provider secrets you intend to use.
 5. Deploy.
 
 Hosting and inference are separate services with separate limits. Hosted SQLite history is temporary and may not survive restarts.
@@ -95,10 +101,14 @@ possibility-explorer/
 ├── storage.py
 ├── requirements.txt
 ├── .env.example
+├── .github/workflows/ci.yml
+├── .github/workflows/security.yml
 ├── .gitignore
 ├── runtime.txt
 ├── .streamlit/config.toml
-└── tests/test_explorer.py
+└── tests/
+    ├── test_explorer.py
+    └── test_storage.py
 ```
 
 ## Limitations
@@ -108,14 +118,16 @@ possibility-explorer/
 - No web research or source verification is performed.
 - Provider quotas, model IDs, and free allocations can change.
 - No automatic paid-provider fallback is performed.
-- Hosted SQLite history may be lost when the instance restarts or is rebuilt.
-- There is no authentication layer. Do not enter confidential or sensitive information into a publicly shared instance.
+- Hosted SQLite history may be lost when the instance restarts or is rebuilt. History is session-scoped, not portable between browsers or devices.
+- Access is protected by one shared password. This is a basic access gate, not named-user authentication or an enterprise identity provider.
+- Saved history and request budgets are isolated by browser session. A shared password does not create individual user accounts; do not use this app for confidential or regulated information.
+- The default budget is five explorations per browser session per rolling hour. This limits accidental usage but is not a global billing cap; configure provider-side spending limits as well.
 - The interface displays options and trade-offs; it does not calculate objective scores or recommend a winner.
 
 ## Next upgrades
 
-1. Add durable storage.
-2. Add evidence links and fact-checking.
-3. Add branch-level expansion on demand.
-4. Add comparison criteria supplied by the user.
-5. Add authentication before storing private explorations.
+1. Add durable managed storage if cross-device history is required.
+2. Replace the shared-password gate with a proper identity provider before offering multi-user accounts.
+3. Add evidence links and fact-checking.
+4. Add branch-level expansion on demand.
+5. Add comparison criteria supplied by the user.
