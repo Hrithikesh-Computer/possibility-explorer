@@ -82,7 +82,7 @@ with st.sidebar:
             st.logout()
             st.stop()
     st.header("Model provider")
-    provider_name = st.selectbox("Provider", ["OpenRouter", "Google Gemini", "Groq", "Cerebras", "Cloudflare Workers AI"])
+    provider_name = st.selectbox("Provider", ["Groq", "OpenRouter", "Google Gemini", "Cerebras", "Cloudflare Workers AI"])
     provider = None
     effective_streaming = False
     reasoning_enabled = False
@@ -100,11 +100,16 @@ with st.sidebar:
         if api_key.strip():
             provider = GeminiProvider(api_key.strip(), model.strip())
     elif provider_name == "Groq":
-        api_key = st.text_input("Groq API key", value=secret_value("GROQ_API_KEY", ""), type="password")
+        # Read credentials only from server-side configuration. Never echo a
+        # stored API key into a browser input widget.
+        api_key = secret_value("GROQ_API_KEY")
         model = st.text_input("Groq model ID", value=secret_value("GROQ_MODEL", "openai/gpt-oss-120b"))
         effective_streaming = st.checkbox("Stream responses", value=True)
         if api_key.strip():
+            st.caption("Groq API key: configured securely.")
             provider = GroqProvider(api_key.strip(), model.strip(), stream=effective_streaming)
+        else:
+            st.warning("Groq API key is not configured. Add GROQ_API_KEY in Streamlit Cloud → App settings → Secrets.")
     elif provider_name == "Cerebras":
         api_key = st.text_input("Cerebras API key", value=secret_value("CEREBRAS_API_KEY", ""), type="password")
         model = st.text_input("Cerebras model ID", value=secret_value("CEREBRAS_MODEL", ""))
