@@ -171,7 +171,7 @@ with tab_explore:
                     live_output.empty()
                     status.update(label="The model request failed", state="error")
                     st.error(str(exc))
-                except Exception as exc:
+                except Exception:
                     live_output.empty()
                     status.update(label="Exploration failed", state="error")
                     st.error("Unexpected application error. Check the server logs; sensitive details are hidden from this page.")
