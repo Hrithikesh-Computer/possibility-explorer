@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -97,3 +98,15 @@ def test_quota_prunes_events_older_than_maximum_supported_window(tmp_path):
     assert old not in timestamps
     assert recent in timestamps
     assert len(timestamps) == 2
+
+
+def test_concurrent_quota_reservations_never_exceed_limit(tmp_path):
+    store = HistoryStore(str(tmp_path / "history.db"))
+
+    def reserve() -> bool:
+        return store.consume_quota("shared-session", limit=3)
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        outcomes = list(executor.map(lambda _: reserve(), range(8)))
+
+    assert sum(outcomes) == 3
