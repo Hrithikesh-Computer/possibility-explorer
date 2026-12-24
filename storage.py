@@ -61,6 +61,7 @@ class HistoryStore:
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Commit successful work, roll back failures, and always close the handle."""
         connection = self._connect()
         try:
             yield connection
@@ -81,7 +82,7 @@ class HistoryStore:
     ) -> int:
         if not owner_id:
             raise ValueError("A session owner is required.")
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 """
                 INSERT INTO explorations
@@ -102,7 +103,7 @@ class HistoryStore:
     def list_recent(self, owner_id: str, limit: int = 30) -> list[dict[str, Any]]:
         if not owner_id:
             raise ValueError("A session owner is required.")
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 """
                 SELECT id, created_at, problem, context, model, result_json
@@ -140,7 +141,7 @@ class HistoryStore:
         cutoff = (now - timedelta(seconds=bounded_window)).isoformat(timespec="seconds")
         retention_cutoff = (now - timedelta(days=1)).isoformat(timespec="seconds")
         created_at = now.isoformat(timespec="seconds")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             # Keep enough history for the largest supported quota window while
             # preventing this operational table from growing forever.
