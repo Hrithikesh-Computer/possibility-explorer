@@ -143,3 +143,21 @@ def test_store_methods_close_each_sqlite_connection(tmp_path, monkeypatch):
 
     assert len(opened) == 3
     assert all(connection.was_closed for connection in opened)
+
+
+def test_oidc_subject_is_hashed_to_a_stable_document_key():
+    from cloud_storage import stable_owner_id
+
+    first = stable_owner_id("provider-subject-123")
+    second = stable_owner_id("provider-subject-123")
+
+    assert first == second
+    assert len(first) == 64
+    assert "provider-subject-123" not in first
+
+
+def test_oidc_subject_must_not_be_empty():
+    from cloud_storage import stable_owner_id
+
+    with pytest.raises(ValueError):
+        stable_owner_id("")
