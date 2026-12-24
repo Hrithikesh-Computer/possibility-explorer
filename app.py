@@ -29,8 +29,25 @@ def secret_value(name: str, default: str = "") -> str:
     return os.getenv(name, default)
 
 
-def require_access() -> None:
-    """Fail closed unless the owner configures a server-side shared access password."""
+def require_access() -> str:
+    """Authenticate a named OIDC user or retain the legacy shared-password mode."""
+    auth_mode = secret_value("AUTH_MODE", "password").strip().lower()
+    if auth_mode == "oidc":
+        user = st.user
+        if not user.is_logged_in:
+            st.login()
+            st.stop()
+        subject = getattr(user, "sub", None)
+        if not subject:
+            st.error("The identity provider did not return a stable subject. Access is blocked.")
+            st.stop()
+        from cloud_storage import stable_owner_id
+
+        return stable_owner_id(str(subject))
+    if auth_mode != "password":
+        st.error("AUTH_MODE must be either 'oidc' or 'password'.")
+        st.stop()
+
     configured_password = secret_value("APP_ACCESS_PASSWORD")
     if not configured_password:
         st.error(
@@ -39,7 +56,7 @@ def require_access() -> None:
         )
         st.stop()
     if st.session_state.get("authenticated"):
-        return
+        return "session:" + st.session_state.setdefault("session_id", uuid.uuid4().hex)
     st.title("Possibility Explorer — private access")
     with st.form("access-gate"):
         entered_password = st.text_input("Access password", type="password")
@@ -47,17 +64,23 @@ def require_access() -> None:
     if submitted:
         if hmac.compare_digest(entered_password, configured_password):
             st.session_state["authenticated"] = True
+            st.session_state.setdefault("session_id", uuid.uuid4().hex)
             st.rerun()
         st.error("Incorrect access password.")
     st.stop()
 
 
 st.set_page_config(page_title="Possibility Explorer", page_icon="🧭", layout="wide")
-require_access()
+owner_id = require_access()
 st.title("🧭 Possibility Explorer")
 st.caption("Explore the space of options before narrowing down. You stay in control of the decision.")
 
 with st.sidebar:
+    if secret_value("AUTH_MODE", "password").strip().lower() == "oidc":
+        st.caption("Signed in with your identity provider.")
+        if st.button("Sign out", use_container_width=True):
+            st.logout()
+            st.stop()
     st.header("Model provider")
     provider_name = st.selectbox("Provider", ["OpenRouter", "Google Gemini", "Groq", "Cerebras", "Cloudflare Workers AI"])
     provider = None
@@ -103,13 +126,29 @@ with st.sidebar:
     st.caption("Higher depth and branch counts use more model tokens.")
     st.markdown("[OpenRouter](https://openrouter.ai/keys) · [Gemini](https://aistudio.google.com/apikey) · [Groq](https://console.groq.com/keys) · [Cerebras](https://cloud.cerebras.ai/) · [Cloudflare](https://dash.cloudflare.com/)")
 
-session_id = st.session_state.setdefault("session_id", uuid.uuid4().hex)
+storage_backend = secret_value("STORAGE_BACKEND", "sqlite").strip().lower()
+if secret_value("AUTH_MODE", "password").strip().lower() == "oidc" and storage_backend != "firestore":
+    st.error("OIDC mode requires STORAGE_BACKEND=firestore. Refusing to use local session storage for named-user accounts.")
+    st.stop()
+if storage_backend == "firestore":
+    from cloud_storage import FirestoreHistoryStore
+
+    try:
+        store = FirestoreHistoryStore()
+    except Exception:
+        st.error("Firestore storage could not be initialized. Check the project ID, service-account permissions, and server-side credentials.")
+        st.stop()
+elif storage_backend == "sqlite":
+    store = HistoryStore()
+else:
+    st.error("STORAGE_BACKEND must be either 'sqlite' or 'firestore'.")
+    st.stop()
+
 try:
     max_explorations_per_hour = int(secret_value("MAX_EXPLORATIONS_PER_HOUR", "5"))
 except ValueError:
     max_explorations_per_hour = 5
 max_explorations_per_hour = max(1, min(max_explorations_per_hour, 25))
-store = HistoryStore()
 tab_explore, tab_history, tab_about = st.tabs(["Explore", "History", "About"])
 
 with tab_explore:
@@ -130,9 +169,9 @@ with tab_explore:
             st.warning("Keep the problem under 4,000 characters and context under 6,000 characters.")
         elif provider is None:
             st.warning(f"Add valid credentials and a model for {provider_name} in the sidebar.")
-        elif not store.consume_quota(session_id, limit=max_explorations_per_hour):
+        elif not store.consume_quota(owner_id, limit=max_explorations_per_hour):
             st.warning(
-                f"Session limit reached: {max_explorations_per_hour} explorations per hour. "
+                f"Usage limit reached: {max_explorations_per_hour} explorations per hour. "
                 "Wait for the rolling limit to reset."
             )
         else:
@@ -157,7 +196,7 @@ with tab_explore:
                     live_output.empty()
                     status.update(label="Exploration complete", state="complete")
                     record_id = store.save(
-                        session_id, problem.strip(), context.strip(), provider.model_name, result
+                        owner_id, problem.strip(), context.strip(), provider.model_name, result
                     )
                     st.session_state["latest_result"] = result
                     st.session_state["latest_record_id"] = record_id
@@ -225,7 +264,7 @@ with tab_explore:
 
 with tab_history:
     st.subheader("Saved explorations")
-    records = store.list_recent(session_id, limit=30)
+    records = store.list_recent(owner_id, limit=30)
     if not records:
         st.caption("No saved explorations yet.")
     for record in records:
@@ -246,16 +285,19 @@ with tab_about:
     5. Supports OpenRouter reasoning mode and preserves provider reasoning metadata
        internally when the model returns it.
     6. Supports streamed text responses when reasoning mode is off.
-    7. Saves results locally in SQLite and supports exports.
+    7. Saves results to the selected SQLite or Firestore backend and supports exports.
 
     **It does not claim:** complete coverage, factual verification, or a correct final decision.
     Model-generated ideas should be checked against real-world evidence. Private reasoning
     metadata is not shown in the interface or included in exported results.
     """)
-    st.caption(
-        "Access uses one shared password. History is isolated by browser session, not by named user account. "
-        "SQLite history is temporary on ephemeral hosting and may not survive restarts."
-    )
+    if storage_backend == "sqlite":
+        st.caption(
+            "Access uses one shared password. History is isolated by browser session, not by named user account. "
+            "SQLite history is temporary on ephemeral hosting and may not survive restarts."
+        )
+    else:
+        st.caption("Access uses named OIDC accounts. History and usage limits are stored per user in Firestore.")
     st.caption(
         f"Request budget: at most {max_explorations_per_hour} explorations per browser session per rolling hour."
     )
