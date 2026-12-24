@@ -29,8 +29,25 @@ def secret_value(name: str, default: str = "") -> str:
     return os.getenv(name, default)
 
 
-def require_access() -> None:
-    """Fail closed unless the owner configures a server-side shared access password."""
+def require_access() -> str:
+    """Authenticate a named OIDC user or retain the legacy shared-password mode."""
+    auth_mode = secret_value("AUTH_MODE", "password").strip().lower()
+    if auth_mode == "oidc":
+        user = st.user
+        if not user.is_logged_in:
+            st.login()
+            st.stop()
+        subject = getattr(user, "sub", None)
+        if not subject:
+            st.error("The identity provider did not return a stable subject. Access is blocked.")
+            st.stop()
+        from cloud_storage import stable_owner_id
+
+        return stable_owner_id(str(subject))
+    if auth_mode != "password":
+        st.error("AUTH_MODE must be either 'oidc' or 'password'.")
+        st.stop()
+
     configured_password = secret_value("APP_ACCESS_PASSWORD")
     if not configured_password:
         st.error(
@@ -39,7 +56,7 @@ def require_access() -> None:
         )
         st.stop()
     if st.session_state.get("authenticated"):
-        return
+        return "session:" + st.session_state.setdefault("session_id", uuid.uuid4().hex)
     st.title("Possibility Explorer — private access")
     with st.form("access-gate"):
         entered_password = st.text_input("Access password", type="password")
@@ -47,14 +64,14 @@ def require_access() -> None:
     if submitted:
         if hmac.compare_digest(entered_password, configured_password):
             st.session_state["authenticated"] = True
+            st.session_state.setdefault("session_id", uuid.uuid4().hex)
             st.rerun()
         st.error("Incorrect access password.")
     st.stop()
 
 
 st.set_page_config(page_title="Possibility Explorer", page_icon="🧭", layout="wide")
-require_access()
-st.title("🧭 Possibility Explorer")
+owner_id = require_access()\nst.title("🧭 Possibility Explorer")
 st.caption("Explore the space of options before narrowing down. You stay in control of the decision.")
 
 with st.sidebar:
@@ -130,7 +147,7 @@ with tab_explore:
             st.warning("Keep the problem under 4,000 characters and context under 6,000 characters.")
         elif provider is None:
             st.warning(f"Add valid credentials and a model for {provider_name} in the sidebar.")
-        elif not store.consume_quota(session_id, limit=max_explorations_per_hour):
+        elif not store.consume_quota(owner_id, limit=max_explorations_per_hour):
             st.warning(
                 f"Session limit reached: {max_explorations_per_hour} explorations per hour. "
                 "Wait for the rolling limit to reset."
@@ -157,7 +174,7 @@ with tab_explore:
                     live_output.empty()
                     status.update(label="Exploration complete", state="complete")
                     record_id = store.save(
-                        session_id, problem.strip(), context.strip(), provider.model_name, result
+                        owner_id, problem.strip(), context.strip(), provider.model_name, result
                     )
                     st.session_state["latest_result"] = result
                     st.session_state["latest_record_id"] = record_id
@@ -225,7 +242,7 @@ with tab_explore:
 
 with tab_history:
     st.subheader("Saved explorations")
-    records = store.list_recent(session_id, limit=30)
+    records = store.list_recent(owner_id, limit=30)
     if not records:
         st.caption("No saved explorations yet.")
     for record in records:
