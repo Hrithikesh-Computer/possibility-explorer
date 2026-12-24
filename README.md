@@ -30,9 +30,9 @@ The default remains the legacy shared-password + local SQLite mode. For named-us
    ```toml
    [auth]
    redirect_uri = "https://YOUR-APP.streamlit.app/oauth2callback"
-   cookie_secret = "REPLACE_WITH_A_LONG_RANDOM_SECRET"
-   client_id = "YOUR_OIDC_CLIENT_ID"
-   client_secret = "YOUR_OIDC_CLIENT_SECRET"
+   cookie_secret = "generate-and-store-a-random-value"
+   client_id = "set-your-oidc-client-id"
+   client_secret = "set-this-in-streamlit-secrets"
    server_metadata_url = "https://YOUR_IDP/.well-known/openid-configuration"
    ```
 6. Add `AUTH_MODE = "oidc"`, `STORAGE_BACKEND = "firestore"`, and `FIRESTORE_PROJECT_ID = "YOUR_DEDICATED_PROJECT_ID"` to Streamlit secrets. Add service-account JSON only if Application Default Credentials are unavailable.
