@@ -129,7 +129,7 @@ class FirestoreHistoryStore:
                 return False
             for stale in stale_events:
                 tx.delete(stale.reference)
-            tx.create(events.document(), {"created_at": now})
+            tx.create(events.document(), {"created_at": now, "expires_at": now + timedelta(days=1)})
             return True
 
         return bool(reserve(transaction))
