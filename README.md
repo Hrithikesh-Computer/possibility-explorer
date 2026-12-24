@@ -60,6 +60,8 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
+# Edit .env and replace APP_ACCESS_PASSWORD with a long random secret.
+python -c "import secrets; print(secrets.token_urlsafe(32))"
 streamlit run app.py
 ```
 
@@ -84,7 +86,7 @@ pytest -q
 1. Push this project to GitHub.
 2. Sign in at https://share.streamlit.io using GitHub.
 3. Create an app from this repository, branch `main`, entrypoint `app.py`.
-4. Add only the provider secrets you intend to use.
+4. Add `APP_ACCESS_PASSWORD` and only the provider secrets you intend to use.
 5. Deploy.
 
 Hosting and inference are separate services with separate limits. Hosted SQLite history is temporary and may not survive restarts.
@@ -99,10 +101,14 @@ possibility-explorer/
 ├── storage.py
 ├── requirements.txt
 ├── .env.example
+├── .github/workflows/ci.yml
+├── .github/workflows/security.yml
 ├── .gitignore
 ├── runtime.txt
 ├── .streamlit/config.toml
-└── tests/test_explorer.py
+└── tests/
+    ├── test_explorer.py
+    └── test_storage.py
 ```
 
 ## Limitations
