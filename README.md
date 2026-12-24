@@ -18,7 +18,7 @@ Each provider uses its own credentials and quota. The app does not silently swit
 
 ## Authentication and durable storage
 
-The default remains the legacy shared-password + local SQLite mode. For named-user access, this project now supports Streamlit's native OpenID Connect login and a Firestore history backend.
+The default remains the legacy shared-password + local SQLite mode. For named-user access, this project now supports Streamlit 1.42+ native OpenID Connect login and a Firestore history backend.
 
 **Enable OIDC + Firestore only after completing all account-side setup:**
 
