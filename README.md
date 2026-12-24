@@ -11,7 +11,6 @@ Groq is selected by default. Choose another provider in the sidebar when needed:
 - **Groq** — default provider, using `openai/gpt-oss-120b` unless overridden; the API key is read securely from Streamlit Secrets or the server environment. Supports streaming.
 - **OpenRouter** — supports model selection, optional reasoning mode, and streaming when reasoning is off.
 - **Google Gemini** — direct Gemini Developer API integration.
-- **Groq** — direct OpenAI-compatible chat-completions integration.
 - **Cerebras** — direct OpenAI-compatible chat-completions integration; enter a model ID enabled for your account.
 - **Cloudflare Workers AI** — direct account-scoped Workers AI REST integration. The configured DeepSeek V4.1 Flash model requires Workers Paid or prepaid AI Gateway credits; it is not available on standard Workers Free billing.
 
