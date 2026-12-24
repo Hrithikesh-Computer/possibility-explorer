@@ -118,9 +118,7 @@ class FirestoreHistoryStore:
         @firestore.transactional
         def reserve(tx):
             stale_query = events.where("created_at", "<", retention_cutoff).limit(100)
-            for stale in tx.get(stale_query):
-                tx.delete(stale.reference)
-
+            stale_events = list(tx.get(stale_query))
             active_query = (
                 events.where("created_at", ">=", cutoff)
                 .order_by("created_at")
@@ -129,6 +127,8 @@ class FirestoreHistoryStore:
             active = list(tx.get(active_query))
             if len(active) >= bounded_limit:
                 return False
+            for stale in stale_events:
+                tx.delete(stale.reference)
             tx.create(events.document(), {"created_at": now})
             return True
 
