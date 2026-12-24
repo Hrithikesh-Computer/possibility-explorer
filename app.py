@@ -73,7 +73,13 @@ def require_access() -> str:
 st.set_page_config(page_title="Possibility Explorer", page_icon="🧭", layout="wide")
 owner_id = require_access()
 st.title("🧭 Possibility Explorer")
-st.caption("Explore the space of options before narrowing down. You stay in control of the decision.")
+st.caption("Turn an open-ended decision into a structured map of options, trade-offs, and questions worth validating.")
+
+intro = st.columns(3)
+intro[0].markdown("**1 · Frame the decision** — Describe the outcome you need and the constraints that matter.")
+intro[1].markdown("**2 · Explore different paths** — Compare practical, incremental, collaborative, and longer-term options.")
+intro[2].markdown("**3 · Challenge the map** — Surface assumptions, risks, missing information, and next questions.")
+st.info("Use this workspace to widen your thinking—not to delegate the final decision. Model-generated options are starting points and need real-world verification.")
 
 with st.sidebar:
     if secret_value("AUTH_MODE", "password").strip().lower() == "oidc":
@@ -183,10 +189,13 @@ max_explorations_per_hour = max(1, min(max_explorations_per_hour, 25))
 tab_explore, tab_history, tab_about = st.tabs(["Explore", "History", "About"])
 
 with tab_explore:
-    problem = st.text_area("What problem or decision are you exploring?", height=130, max_chars=4000,
-        placeholder="Example: How can a small neighbourhood food market improve visibility, parking, family comfort, and repeat visits?")
-    context = st.text_area("Context and constraints (optional)", height=90, max_chars=6000,
-        placeholder="What have you tried? What must remain true? Budget, time, people, location, rules...")
+    st.subheader("Start with the decision—not the solution")
+    st.caption("A useful prompt names the outcome, the people affected, and at least one real constraint.")
+    problem = st.text_area("What decision or outcome are you working towards?", height=130, max_chars=4000,
+        placeholder="Example: How could a neighbourhood food market attract more repeat visits without increasing fixed costs?")
+    context = st.text_area("What should the options take into account? (optional)", height=100, max_chars=6000,
+        placeholder="Budget, timeline, people, location, existing attempts, non-negotiables, risks, or known constraints...")
+    st.caption("Tip: separate what you know from what you assume. The challenge pass will help identify what still needs checking.")
     col1, col2 = st.columns([1, 4])
     with col1:
         run = st.button("Explore possibilities", type="primary", use_container_width=True)
@@ -250,7 +259,18 @@ with tab_explore:
     if result:
         settings = st.session_state.get("latest_settings", {})
         st.divider()
-        st.subheader("Exploration map")
+        tree_nodes = result.get("tree", [])
+        def count_nodes(nodes):
+            return sum(1 + count_nodes(node.get("children", [])) for node in nodes if isinstance(node, dict))
+        challenge = result.get("challenge", {})
+        challenge_count = sum(len(challenge.get(key, [])) for key in
+                              ("overlooked_options", "assumptions_to_test", "conflicts", "missing_information", "questions"))
+        metrics = st.columns(3)
+        metrics[0].metric("Top-level paths", len(tree_nodes))
+        metrics[1].metric("Total mapped options", count_nodes(tree_nodes))
+        metrics[2].metric("Review prompts", challenge_count)
+        st.subheader("Your option map")
+        st.caption("Open each path to inspect its assumptions, dependencies, risks, consequences, and possible next steps.")
         st.caption(
             f"Provider: {settings.get('provider', 'Unknown')} · Model: {settings.get('model', result.get('model', 'unknown'))} · "
             f"Reasoning: {'on' if settings.get('reasoning_enabled') else 'off'} · "
@@ -260,8 +280,8 @@ with tab_explore:
         st.markdown("### Starting question")
         st.write(result.get("problem", ""))
         st.markdown("### Main possibilities")
-        for node in result.get("tree", []):
-            with st.expander(f"{node.get('title', 'Untitled option')} · {node.get('status', 'explored')}", expanded=True):
+        for index, node in enumerate(tree_nodes, start=1):
+            with st.expander(f"{index:02d} · {node.get('title', 'Untitled option')} · {node.get('status', 'explored')}", expanded=True):
                 st.write(node.get("description", ""))
                 for key, heading in [("assumptions", "Assumptions"), ("consequences", "Possible consequences"),
                                      ("risks", "Risks and trade-offs"), ("dependencies", "Dependencies")]:
@@ -277,6 +297,7 @@ with tab_explore:
                         for grandchild in child.get("children", []):
                             st.markdown(f"  - {grandchild.get('title', 'Sub-option')} — {grandchild.get('description', '')}")
         st.markdown("### Challenge pass")
+        st.caption("Treat these as review prompts. Resolve important questions with primary sources, subject-matter experts, or direct measurement.")
         challenge = result.get("challenge", {})
         for key, heading in [("overlooked_options", "Potentially overlooked options"),
                               ("assumptions_to_test", "Assumptions to test"), ("conflicts", "Conflicts and tensions"),
@@ -286,6 +307,7 @@ with tab_explore:
                 for item in challenge[key]:
                     st.write(f"- {item}")
         st.markdown("### Coverage and limits")
+        st.caption("The map is bounded by the selected depth and branch count. It is not exhaustive, fact-checked, or a recommendation.")
         for item in result.get("coverage_notes", []):
             st.write(f"- {item}")
         st.download_button("Download exploration JSON", json.dumps(result, ensure_ascii=False, indent=2),
@@ -294,7 +316,8 @@ with tab_explore:
                            file_name="possibility-exploration.md", mime="text/markdown")
 
 with tab_history:
-    st.subheader("Saved explorations")
+    st.subheader("Your saved explorations")
+    st.caption("History is scoped to the signed-in identity or current password session, depending on the configured access mode.")
     records = store.list_recent(owner_id, limit=30)
     if not records:
         st.caption("No saved explorations yet.")
@@ -307,6 +330,9 @@ with tab_history:
                 st.success("Loaded. Return to the Explore tab to view it.")
 
 with tab_about:
+    st.subheader("How to interpret the workspace")
+    st.markdown("**The purpose is breadth before commitment.** Use the map to surface alternatives and questions, then validate important claims outside the model.")
+    st.divider()
     st.subheader("What this version does")
     st.markdown("""
     1. Generates distinct top-level paths.
@@ -318,7 +344,7 @@ with tab_about:
     6. Supports streamed text responses when reasoning mode is off.
     7. Saves results to the selected SQLite or Firestore backend and supports exports.
 
-    **It does not claim:** complete coverage, factual verification, or a correct final decision.
+    **It does not claim:** complete coverage, factual verification, a risk assessment, or a correct final decision.
     Model-generated ideas should be checked against real-world evidence. Private reasoning
     metadata is not shown in the interface or included in exported results.
     """)
