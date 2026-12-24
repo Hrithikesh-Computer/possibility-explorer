@@ -71,7 +71,8 @@ def require_access() -> str:
 
 
 st.set_page_config(page_title="Possibility Explorer", page_icon="🧭", layout="wide")
-owner_id = require_access()\nst.title("🧭 Possibility Explorer")
+owner_id = require_access()
+st.title("🧭 Possibility Explorer")
 st.caption("Explore the space of options before narrowing down. You stay in control of the decision.")
 
 with st.sidebar:
