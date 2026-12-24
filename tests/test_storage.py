@@ -110,3 +110,36 @@ def test_concurrent_quota_reservations_never_exceed_limit(tmp_path):
         outcomes = list(executor.map(lambda _: reserve(), range(8)))
 
     assert sum(outcomes) == 3
+
+
+def test_store_methods_close_each_sqlite_connection(tmp_path, monkeypatch):
+    store = HistoryStore(str(tmp_path / "history.db"))
+    opened = []
+
+    class TrackingConnection(sqlite3.Connection):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.was_closed = False
+
+        def close(self):
+            self.was_closed = True
+            super().close()
+
+    def tracked_connect():
+        connection = sqlite3.connect(
+            store.db_path,
+            timeout=10,
+            factory=TrackingConnection,
+        )
+        connection.execute("PRAGMA busy_timeout = 10000")
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(store, "_connect", tracked_connect)
+
+    store.save("session-a", "A", "", "fake/model", {})
+    store.list_recent("session-a")
+    store.consume_quota("session-a")
+
+    assert len(opened) == 3
+    assert all(connection.was_closed for connection in opened)
