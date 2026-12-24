@@ -67,7 +67,7 @@ jobs:
           patched = [
               (item.get("first_patched_version") or {}).get("identifier")
               for item in pillow
-              if item.get("first_patched_version", {}).get("identifier")
+              if (item.get("first_patched_version") or {}).get("identifier")
           ]
           if patched:
               raise SystemExit(
