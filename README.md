@@ -149,15 +149,16 @@ possibility-explorer/
 - Provider quotas, model IDs, and free allocations can change.
 - No automatic paid-provider fallback is performed.
 - Hosted SQLite history may be lost when the instance restarts or is rebuilt. History is session-scoped, not portable between browsers or devices.
-- Access is protected by one shared password. This is a basic access gate, not named-user authentication or an enterprise identity provider.
-- Saved history and request budgets are isolated by browser session. A shared password does not create individual user accounts; do not use this app for confidential or regulated information.
+- In the default password + SQLite mode, access is protected by one shared password and history is scoped to a browser session. This is a basic access gate, not named-user authentication.
+- OIDC + Firestore mode provides named-user authentication and per-user durable history, but it is not enabled by default and is not production-ready until the account-side deployment checklist above has been completed and validated.
+- Do not use either mode for confidential or regulated information until an appropriate security, privacy, retention, and operational review has been completed.
 - The default budget is five explorations per browser session per rolling hour. This limits accidental usage but is not a global billing cap; configure provider-side spending limits as well.
 - The interface displays options and trade-offs; it does not calculate objective scores or recommend a winner.
 
 ## Next upgrades
 
-1. Add durable managed storage if cross-device history is required.
-2. Replace the shared-password gate with a proper identity provider before offering multi-user accounts.
+1. Complete and validate the dedicated OIDC + Firestore deployment before enabling named-user access for real users.
+2. Add an explicit migration utility if existing SQLite history must be retained; no automatic migration is provided.
 3. Add evidence links and fact-checking.
 4. Add branch-level expansion on demand.
 5. Add comparison criteria supplied by the user.
