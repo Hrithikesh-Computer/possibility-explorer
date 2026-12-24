@@ -48,7 +48,10 @@ Copy `.env.example` to `.env` and fill only the credentials for providers you in
 
 | Setting | Required value |
 |---|---|
-| App access | `APP_ACCESS_PASSWORD` — required in password mode |\n| Authentication mode | `AUTH_MODE` — `password` (default) or `oidc` |\n| Storage backend | `STORAGE_BACKEND` — `sqlite` (default) or `firestore` |\n| Firestore | `FIRESTORE_PROJECT_ID`; optional `FIRESTORE_SERVICE_ACCOUNT_JSON` Streamlit secret |
+| App access | `APP_ACCESS_PASSWORD` — required in password mode |
+| Authentication mode | `AUTH_MODE` — `password` (default) or `oidc` |
+| Storage backend | `STORAGE_BACKEND` — `sqlite` (default) or `firestore` |
+| Firestore | `FIRESTORE_PROJECT_ID`; optional `FIRESTORE_SERVICE_ACCOUNT_JSON` Streamlit secret |
 | Usage budget | `MAX_EXPLORATIONS_PER_HOUR` — optional per-browser-session limit (default `5`) |
 | OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_MODEL` |
 | Google Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
