@@ -76,6 +76,11 @@ st.title("🧭 Possibility Explorer")
 st.caption("Explore the space of options before narrowing down. You stay in control of the decision.")
 
 with st.sidebar:
+    if secret_value("AUTH_MODE", "password").strip().lower() == "oidc":
+        st.caption("Signed in with your identity provider.")
+        if st.button("Sign out", use_container_width=True):
+            st.logout()
+            st.stop()
     st.header("Model provider")
     provider_name = st.selectbox("Provider", ["OpenRouter", "Google Gemini", "Groq", "Cerebras", "Cloudflare Workers AI"])
     provider = None
