@@ -38,7 +38,7 @@ The default remains the legacy shared-password + local SQLite mode. For named-us
 6. Add `AUTH_MODE = "oidc"`, `STORAGE_BACKEND = "firestore"`, and `FIRESTORE_PROJECT_ID = "YOUR_DEDICATED_PROJECT_ID"` to Streamlit secrets. Add service-account JSON only if Application Default Credentials are unavailable.
 7. Deploy first to a private test app. Verify login, logout, per-user history isolation, quota enforcement, and Firestore access before switching production traffic.
 
-The app hashes the OIDC subject before using it as a Firestore document key. It does not store the raw subject, email, or provider token. History is stored under per-user subcollections. Quota reservation uses a Firestore transaction. The old SQLite/password mode remains available for local development and backward compatibility.
+The app hashes the OIDC subject before using it as a Firestore document key. It does not store the raw subject, email, or provider token. History is stored under per-user subcollections. Quota reservation uses a Firestore transaction. Usage events carry an `expires_at` timestamp one day after creation; configure a Firestore TTL policy for the `usage_events` collection group on that field to enable automatic cleanup. The transaction also prunes up to 100 stale events opportunistically. The old SQLite/password mode remains available for local development and backward compatibility.
 
 **Important:** This code change does not create a cloud project, database, identity-provider client, service account, billing account, or deployed app. It does not migrate existing SQLite history. Configure and test those separately before enabling OIDC in a live deployment.
 
