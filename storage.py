@@ -138,9 +138,16 @@ class HistoryStore:
         bounded_window = max(60, min(int(window_seconds), 86400))
         now = datetime.now(timezone.utc)
         cutoff = (now - timedelta(seconds=bounded_window)).isoformat(timespec="seconds")
+        retention_cutoff = (now - timedelta(days=1)).isoformat(timespec="seconds")
         created_at = now.isoformat(timespec="seconds")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            # Keep enough history for the largest supported quota window while
+            # preventing this operational table from growing forever.
+            connection.execute(
+                "DELETE FROM usage_events WHERE created_at < ?",
+                (retention_cutoff,),
+            )
             count = connection.execute(
                 """
                 SELECT COUNT(*) FROM usage_events
