@@ -53,3 +53,10 @@ The inspected test files are the proof anchors. The repository's canonical test 
 - `README.md` — provider and authentication/storage boundaries.
 - `tests/test_explorer.py` — fake-provider tree/challenge contract.
 - `tests/test_storage.py` — session isolation, quota, and migration contract.
+
+
+---
+
+## Editorial provenance
+
+This note is part of the Ritikesh Nimje engineering portfolio. It documents inspected repository artifacts; implementation authorship and third-party attribution remain governed by Git history and the repository's `LICENSE`/`NOTICE` files. The writing convention is consistent across projects: shipped behavior, failure boundary, verification, and open evidence.
