@@ -19,7 +19,7 @@ jobs:
   secrets:
     permissions:
       contents: read
-            pull-requests: read
+      pull-requests: read
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
@@ -96,7 +96,7 @@ jobs:
   codeql:
     permissions:
       contents: read
-            security-events: write
+      security-events: write
     timeout-minutes: 30
     runs-on: ubuntu-latest
     permissions:
