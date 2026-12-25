@@ -385,7 +385,7 @@ with tab_explore:
             for root_node in tree_nodes:
                 add_option_node(root_node)
             dot_lines.append("}")
-            st.graphviz_chart("\\n".join(dot_lines), use_container_width=True)
+            st.graphviz_chart("\n".join(dot_lines), use_container_width=True)
             if visual_count[0] >= 80:
                 st.caption("The visual map is capped at 80 nodes for readability. Full details remain available below.")
         st.markdown("### Main possibilities")
