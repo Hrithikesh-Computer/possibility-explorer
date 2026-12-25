@@ -117,6 +117,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 owner_id = require_access()
 st.title("🧭 Possibility Explorer")
 st.caption("Turn an open-ended decision into a structured map of options, trade-offs, and questions worth validating.")
+st.markdown("[Source repository](https://github.com/Hrithikesh-Computer/possibility-explorer) · [GitHub profile](https://github.com/Hrithikesh-Computer) · [Portfolio](https://my-portfolio-a9ec7.web.app/)")
+st.caption("The hosted app may take time to start after inactivity. Each inference provider has separate quotas and availability; 429/503 responses may require waiting or choosing another configured provider. The app does not silently switch providers or make paid requests.")
 
 intro = st.columns(3)
 intro[0].markdown("**1 · Frame the decision** — Describe the outcome you need and the constraints that matter.")

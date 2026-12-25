@@ -2,6 +2,10 @@
 
 A decision-support tool for exploring a problem before choosing a path.
 
+**Hosted app:** [Possibility Explorer](https://possibility-explorer.streamlit.app/)
+
+> **Availability:** The hosted app may take time to start after inactivity. Inference-provider quotas and availability are independent; transient 429/503 responses may require waiting or selecting another configured provider. For local use, follow the Windows PowerShell setup below.
+
 It creates a hierarchical option map, expands options within options, and runs a challenge pass for overlooked paths, assumptions, conflicts, and missing information. It does **not** claim exhaustive coverage or make the decision for you.
 
 ## Supported inference providers
