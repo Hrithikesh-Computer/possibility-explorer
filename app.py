@@ -327,8 +327,8 @@ with tab_explore:
             dot_lines = [
                 "digraph options {",
                 '  graph [rankdir=LR, bgcolor="transparent", pad="0.25", nodesep="0.35", ranksep="0.65"];',
-                '  node [shape=box, style="rounded,filled", fillcolor="#eef4ff", color="#8aa7d6", fontname="Arial", fontsize=10, margin="0.14,0.09"];',
-                '  edge [color="#91a4bf", arrowsize=0.7];',
+                '  node [shape=box, style="rounded,filled", fillcolor="#E9EEFF", color="#3157D5", fontname="Arial", fontsize=10, margin="0.14,0.09"];',
+                '  edge [color="#778395", arrowsize=0.7];',
             ]
             visual_count = [0]
             def add_option_node(node, parent_id=None, depth=0):
