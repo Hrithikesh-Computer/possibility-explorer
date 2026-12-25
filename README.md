@@ -162,3 +162,7 @@ possibility-explorer/
 3. Add evidence links and fact-checking.
 4. Add branch-level expansion on demand.
 5. Add comparison criteria supplied by the user.
+
+## Portfolio presentation
+
+Public-facing portfolio copy follows the [canonical brand system](https://github.com/Hrithikesh-Computer/Hrithikesh-Computer/blob/main/docs/BRAND_SYSTEM.md). Repository-specific technical terminology, evidence boundaries, and operating instructions remain authoritative here.
