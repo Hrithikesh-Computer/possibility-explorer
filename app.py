@@ -362,6 +362,32 @@ with tab_explore:
         st.info("This is a structured exploration, not proof that every possible option has been found.")
         st.markdown("### Starting question")
         st.write(result.get("problem", ""))
+        st.markdown("### Visual option map")
+        if tree_nodes:
+            dot_lines = [
+                "digraph options {",
+                '  graph [rankdir=LR, bgcolor="transparent", pad="0.25", nodesep="0.35", ranksep="0.65"];',
+                '  node [shape=box, style="rounded,filled", fillcolor="#eef4ff", color="#8aa7d6", fontname="Arial", fontsize=10, margin="0.14,0.09"];',
+                '  edge [color="#91a4bf", arrowsize=0.7];',
+            ]
+            visual_count = [0]
+            def add_option_node(node, parent_id=None, depth=0):
+                if visual_count[0] >= 80 or not isinstance(node, dict):
+                    return
+                node_id = f"option_{visual_count[0]}"
+                visual_count[0] += 1
+                title = str(node.get("title") or "Untitled option").replace("\\n", " ")[:52]
+                dot_lines.append(f"  {node_id} [label={json.dumps(title)}];")
+                if parent_id:
+                    dot_lines.append(f"  {parent_id} -> {node_id};")
+                for child in node.get("children", []):
+                    add_option_node(child, node_id, depth + 1)
+            for root_node in tree_nodes:
+                add_option_node(root_node)
+            dot_lines.append("}")
+            st.graphviz_chart("\\n".join(dot_lines), use_container_width=True)
+            if visual_count[0] >= 80:
+                st.caption("The visual map is capped at 80 nodes for readability. Full details remain available below.")
         st.markdown("### Main possibilities")
         for index, node in enumerate(tree_nodes, start=1):
             with st.expander(f"{index:02d} · {node.get('title', 'Untitled option')} · {node.get('status', 'explored')}", expanded=True):
