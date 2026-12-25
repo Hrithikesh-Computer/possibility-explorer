@@ -110,7 +110,7 @@ p,li { line-height: 1.65; }
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,[role="tab"]:focus-visible,[data-baseweb="select"]:focus-within { outline: 2px solid var(--color-accent) !important; outline-offset: 2px; }
 @media (max-width:700px) { .block-container { padding: 1.3rem 1rem 3rem; } h1 { font-size: 1.9rem; } [data-testid="stMetric"] { padding: .8rem; } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
-</style>"""",
+</style>""",
     unsafe_allow_html=True,
 )
 
