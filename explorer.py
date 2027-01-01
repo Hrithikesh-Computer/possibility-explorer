@@ -15,8 +15,16 @@ class ExplorationConfig:
     timeout_seconds: int = 90
 
     def __post_init__(self) -> None:
-        self.max_depth = max(1, min(int(self.max_depth), 3))
-        self.max_children = max(2, min(int(self.max_children), 6))
+        for name, value in (("max_depth", self.max_depth), ("max_children", self.max_children),
+                            ("timeout_seconds", self.timeout_seconds)):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"{name} must be an integer.")
+
+        # Preserve the existing UI-friendly clamping for the two exploration limits.
+        self.max_depth = max(1, min(self.max_depth, 3))
+        self.max_children = max(2, min(self.max_children, 6))
+        if self.timeout_seconds < 1:
+            raise ValueError("timeout_seconds must be at least 1.")
 
 
 class PossibilityExplorer:
