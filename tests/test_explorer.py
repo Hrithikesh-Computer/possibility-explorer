@@ -65,3 +65,28 @@ def test_explorer_uses_provider_followup_when_available():
     result = PossibilityExplorer(provider).run("Test")
     assert provider.followups == 1
     assert result["challenge"]["overlooked_options"] == ["Alternative route"]
+
+
+import pytest
+
+
+@pytest.mark.parametrize("field,value", [
+    ("max_depth", True), ("max_depth", 2.5), ("max_depth", "2"),
+    ("max_children", False), ("max_children", 3.5), ("max_children", "4"),
+    ("timeout_seconds", True), ("timeout_seconds", 30.5), ("timeout_seconds", "90"),
+])
+def test_config_rejects_non_integer_values(field, value):
+    with pytest.raises(ValueError, match=f"{field} must be an integer"):
+        ExplorationConfig(**{field: value})
+
+
+@pytest.mark.parametrize("timeout", [0, -1])
+def test_config_rejects_non_positive_timeout(timeout):
+    with pytest.raises(ValueError, match="timeout_seconds must be at least 1"):
+        ExplorationConfig(timeout_seconds=timeout)
+
+
+def test_config_preserves_existing_exploration_limit_clamping():
+    config = ExplorationConfig(max_depth=9, max_children=1)
+    assert config.max_depth == 3
+    assert config.max_children == 2
