@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from explorer import ExplorationConfig, PossibilityExplorer
 
 
@@ -65,9 +67,6 @@ def test_explorer_uses_provider_followup_when_available():
     result = PossibilityExplorer(provider).run("Test")
     assert provider.followups == 1
     assert result["challenge"]["overlooked_options"] == ["Alternative route"]
-
-
-import pytest
 
 
 @pytest.mark.parametrize("field,value", [
