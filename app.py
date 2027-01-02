@@ -30,8 +30,12 @@ def secret_value(name: str, default: str = "") -> str:
 
 
 def require_access() -> str:
-    """Authenticate a named OIDC user or retain the legacy shared-password mode."""
+    """Resolve a named OIDC owner, anonymous public session, or password session."""
     auth_mode = secret_value("AUTH_MODE", "password").strip().lower()
+    if auth_mode == "public":
+        # Public access is intentionally anonymous. Keep saved history and quota
+        # scoped to a random browser session; never use a shared public owner ID.
+        return "public-session:" + st.session_state.setdefault("session_id", uuid.uuid4().hex)
     if auth_mode == "oidc":
         user = st.user
         if not user.is_logged_in:
@@ -45,7 +49,7 @@ def require_access() -> str:
 
         return stable_owner_id(str(subject))
     if auth_mode != "password":
-        st.error("AUTH_MODE must be either 'oidc' or 'password'.")
+        st.error("AUTH_MODE must be 'public', 'oidc', or 'password'.")
         st.stop()
 
     configured_password = secret_value("APP_ACCESS_PASSWORD")
