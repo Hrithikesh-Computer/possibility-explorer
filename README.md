@@ -24,6 +24,10 @@ Each provider uses its own credentials and quota. The app does not silently swit
 
 The default remains the legacy shared-password + local SQLite mode. For named-user access, this project now supports Streamlit 1.42+ native OpenID Connect login and a Firestore history backend.
 
+**Public access mode**
+
+Set `AUTH_MODE = "public"` and `STORAGE_BACKEND = "sqlite"` in Streamlit secrets to allow anyone to open the app without signing in. Each browser session receives a random owner ID; saved history and the default five-per-hour quota are scoped to that session. Anonymous session IDs are not strong identity or abuse controls: users can reset them by starting a new session. Set provider-side spending limits, keep provider credentials only in server-side secrets, and do not enter confidential, personal, or regulated information. Public mode does not make saved history portable or durable on ephemeral hosting.
+
 **Enable OIDC + Firestore only after completing all account-side setup:**
 
 1. Create or select a dedicated Google Cloud project for this app. Do not reuse the portfolio Firebase project by default.
@@ -53,7 +57,7 @@ Copy `.env.example` to `.env` and fill only the credentials for providers you in
 | Setting | Required value |
 |---|---|
 | App access | `APP_ACCESS_PASSWORD` — required in password mode |
-| Authentication mode | `AUTH_MODE` — `password` (default) or `oidc` |
+| Authentication mode | `AUTH_MODE` — `public`, `password` (default), or `oidc` |
 | Storage backend | `STORAGE_BACKEND` — `sqlite` (default) or `firestore` |
 | Firestore | `FIRESTORE_PROJECT_ID`; optional `FIRESTORE_SERVICE_ACCOUNT_JSON` Streamlit secret |
 | Usage budget | `MAX_EXPLORATIONS_PER_HOUR` — optional per-browser-session limit (default `5`) |
@@ -63,7 +67,7 @@ Copy `.env.example` to `.env` and fill only the credentials for providers you in
 | Cerebras | `CEREBRAS_API_KEY`, `CEREBRAS_MODEL` |
 | Cloudflare Workers AI | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, optional `CLOUDFLARE_MODEL` |
 
-For Streamlit Community Cloud, add the app access password and only the provider credentials you intend to use to App settings → Secrets using TOML syntax. The app fails closed when `APP_ACCESS_PASSWORD` is missing. Example:
+For Streamlit Community Cloud, add the app access password and only the provider credentials you intend to use to App settings → Secrets using TOML syntax. The app fails closed when `APP_ACCESS_PASSWORD` is missing in password mode. Example:
 
 ```toml
 APP_ACCESS_PASSWORD = "use-a-long-random-secret"
@@ -153,7 +157,7 @@ possibility-explorer/
 - Provider quotas, model IDs, and free allocations can change.
 - No automatic paid-provider fallback is performed.
 - Hosted SQLite history may be lost when the instance restarts or is rebuilt. History is session-scoped, not portable between browsers or devices.
-- In the default password + SQLite mode, access is protected by one shared password and history is scoped to a browser session. This is a basic access gate, not named-user authentication.
+- In password + SQLite mode, access is protected by one shared password and history is scoped to a browser session. In public + SQLite mode, no login is required and history is isolated by a random browser-session identifier; this is not an identity or strong abuse-prevention mechanism. This is a basic access gate, not named-user authentication.
 - OIDC + Firestore mode provides named-user authentication and per-user durable history, but it is not enabled by default and is not production-ready until the account-side deployment checklist above has been completed and validated.
 - Do not use either mode for confidential or regulated information until an appropriate security, privacy, retention, and operational review has been completed.
 - The default budget is five explorations per browser session per rolling hour. This limits accidental usage but is not a global billing cap; configure provider-side spending limits as well.
@@ -161,11 +165,12 @@ possibility-explorer/
 
 ## Next upgrades
 
-1. Complete and validate the dedicated OIDC + Firestore deployment before enabling named-user access for real users.
-2. Add an explicit migration utility if existing SQLite history must be retained; no automatic migration is provided.
-3. Add evidence links and fact-checking.
-4. Add branch-level expansion on demand.
-5. Add comparison criteria supplied by the user.
+1. Set provider-side spending limits and monitor anonymous usage before exposing public mode broadly.
+2. Complete and validate the dedicated OIDC + Firestore deployment before enabling named-user access for real users.
+3. Add an explicit migration utility if existing SQLite history must be retained; no automatic migration is provided.
+4. Add evidence links and fact-checking.
+5. Add branch-level expansion on demand.
+6. Add comparison criteria supplied by the user.
 
 ## Portfolio presentation
 
